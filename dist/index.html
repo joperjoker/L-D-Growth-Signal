@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Growth Signal — A data-driven L&amp;D framework</title>
-<meta name="description" content="Follow one analyst and 40 learners through six weeks of practice. Explore the work, the scores and the decisions behind a growth portfolio.">
+<meta name="description" content="An academy demo tracking workforce transformation through dated project evidence across five learners.">
 <link rel="icon" href="mark.svg">
 <link rel="preload" href="fonts/Fraunces_400Regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="workspace.css">
-<script defer src="data.js"></script><script defer src="shared.js"></script><script defer src="engine.js"></script><script defer src="workspace.js"></script><script defer src="forms.js"></script>
+<link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="analytics.css">
+<script defer src="shared.js"></script><script defer src="engine.js"></script><script defer src="analytics.js"></script><script defer src="academy.js"></script><script defer src="workspace.js"></script><script defer src="forms.js"></script>
 </head>
 <body class="workspace">
 <a class="skip" href="#main">Skip navigation</a>
@@ -22,22 +22,8 @@
 <main id="main" class="wrap" tabindex="-1">
 <div id="heading"></div>
 <div id="page"></div>
-<section id="cohortPanel" hidden><div class="columns loggrid">
-<article class="panel"><div class="row"><h3>Where the cohort gets stuck</h3><button class="tablebtn" data-table="heat"><i data-icon="table"></i>Data table</button></div><p class="muted">Mean score by criterion · 40 learners · 1–5</p><div id="heat"></div>
-<div class="scale">Lower <span></span> Higher</div>
-<p class="insight" id="heatInsight" aria-live="polite"></p></article>
-<article class="panel decisions"><h3>Decision log</h3><p class="muted">Select an entry to highlight its evidence.</p><div id="log"></div></article></div>
-<article class="panel average">
-<div class="row"><h3>The average hides everything</h3><button class="tablebtn" data-table="systemPlot"><i data-icon="table"></i>Data table</button></div>
-<div class="columns"><div><div class="switch" role="group" aria-label="Display by starting proficiency"><button aria-pressed="true" id="overall">Cohort average</button><button aria-pressed="false" id="split">Split by proficiency</button></div>
-<div id="systemPlot"></div></div>
-<div class="readout"><div class="label">Baseline to week 6</div><div aria-live="polite" id="readout"></div><p class="note">Groups are fixed by day-one mean score. With 40 learners, the middle third has 14 people and the other two have 13 each.</p></div></div></article>
-<article class="panel participation"><div class="pair"><div><div class="label">Participation equity</div><h3>Who isn’t learning yet?</h3><p>An attendance list starts with the 40 who joined. Start with all 50 eligible colleagues and 10 more people come into view.</p>
-<div class="people" aria-hidden="true"></div><table class="counts"><caption class="sr">Participation among 50 eligible colleagues, synthetic</caption><tbody><tr><th scope="row"><span></span>Learning</th><td>40 (80%)</td></tr><tr><th scope="row"><span></span>Not yet learning</th><td>10 (20%)</td></tr></tbody></table>
-</div><div><div class="label">OECD · 2025</div><h3>A 38-point participation gap</h3><p>Across OECD countries and economies, <b>23%</b> of adults at the lowest literacy level (Level 1 or below) participated in adult learning in the previous 12 months, compared with <b>61%</b> at the highest (Level 4 or above).</p><p>That’s a reason to ask the ten colleagues about access, timing and support. Their absence tells us nothing about their literacy.</p><button class="source" data-dialog="sources">Trends in Adult Learning <i data-icon="book"></i></button></div></div></article>
-</section>
 </main>
-<footer class="wrap"><span>Growth Signal · Browser-local demo</span><div><a href="framework.html">Framework</a> &nbsp; <button data-dialog="sources">References</button> &nbsp; <button id="storage">Browser storage</button></div></footer>
+<footer class="wrap"><span>Growth Signal · Synthetic demo · Saved in this browser</span><div><a href="framework.html">Original L&amp;D study</a> &nbsp; <button data-dialog="sources">References</button> &nbsp; <button id="storage">Browser storage</button></div></footer>
 <div id="toast" role="status"></div>
 <dialog id="editor" aria-labelledby="modalHeading"></dialog>
 <dialog id="sources" aria-labelledby="sourceTitle"><form method="dialog"><button aria-label="Close"><i data-icon="close"></i></button></form><h2 id="sourceTitle">References</h2>
@@ -45,6 +31,6 @@
 <p>Chapter 2, Figures 2.1 and 2.8. Adjusted hourly wage associations and the comparison by certificate status for employees aged 25–65 in the 2022–23 Survey of Adult Skills. The survey is cross-sectional and cannot establish causation.</p>
 <h3><a href="https://doi.org/10.1787/ec0624a6-en" target="_blank" rel="noopener">OECD, Trends in Adult Learning (2025)</a></h3>
 <p>Figure 2.11 compares participation at different literacy levels. The 38 percentage point gap is an OECD average, separate from this demo’s synthetic participation data.</p></dialog>
-<dialog id="rubric" aria-labelledby="rubricTitle"><form method="dialog"><button aria-label="Close"><i data-icon="close"></i></button></form><h2 id="rubricTitle">Scoring the brief</h2><p>Each criterion is scored from 1 to 5. Scores of 2 and 4 sit between the examples below. The four criteria carry equal weight.</p><div id="anchors"></div></dialog>
+<dialog id="rubric" aria-labelledby="rubricTitle"><form method="dialog"><button aria-label="Close"><i data-icon="close"></i></button></form><h2 id="rubricTitle">AI competency rubric</h2><p>The academy uses five equally weighted pillars. Level 4 is the demonstration target for each pillar. No evidence means unassessed.</p><div id="anchors"></div></dialog>
 <dialog id="tables" aria-labelledby="tableTitle"><form method="dialog"><button aria-label="Close"><i data-icon="close"></i></button></form><h2 id="tableTitle"></h2><div id="tableContent"></div></dialog>
 </body></html>

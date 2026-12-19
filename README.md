@@ -1,35 +1,45 @@
 # Growth Signal
 
-An interactive learning and development demo. Start with a course objective, inspect evidence in a work sample, and compare later projects against a baseline.
+[Open the AI academy](https://growth-signal.medthilda-teo-qing-c.chatgpt.site) · [System dashboard](https://growth-signal.medthilda-teo-qing-c.chatgpt.site/#system)
+
+Five fictional colleagues with one to fifteen years in the organisation demonstrate AI skills through 22 dated projects. Their roles, transitions, work, goals and support plans differ. The original six-week writing study in `dist/framework.html` uses a separate cohort of 40 and never enters the academy figures.
 
 ## Run locally
 
-With Python 3 and Node.js 22 or later installed, run these commands from the project root.
+Use Python 3 and Node.js 22 or newer from the repository root.
 
 ```sh
 node verify.cjs
 python3 -m http.server 8080 --directory dist
 ```
 
-Open [the learner workspace](http://localhost:8080) in a modern browser. No build, account or API key is needed. Text extraction uses browser APIs and the bundled PDF.js distribution.
+Open [the workspace](http://localhost:8080) in a modern browser. The site runs without a build, login or API key. The public GitHub source and the ChatGPT Site are updated separately.
 
 ## Try the workflow
 
-1. Select **Learner**, **Add course**, **Use example**, then **Extract course**. Check the objectives and save.
-2. Select **Log baseline**, use the example and select **Match evidence**. Review the excerpts and adjust any ratings before saving.
-3. Log another project using the next example. Select **Submit for review**.
-4. Switch to **System**, open **Reviews** and select the submission. Add feedback and request a revision or confirm the evidence.
-5. Return to **Learner** to revise, inspect the project history or print the growth portfolio. The **Projects** tab includes a CSV export.
+1. Select **Switch learner** and compare Morgan’s and Riley’s profiles. Open **AI rubric** to see what levels 1–5 mean for each pillar.
+2. Select **Add course**, **Use example** and **Extract course**. Check the objectives, outline and materials. Save the course and check that the competency score stays the same.
+3. Open the course and log a related project. Use the example or supply a synthetic work sample. Check the passages, scores and suggested course links. Unassessed pillars stay blank.
+4. **Submit for review**. Switch to **System** and open the review queue. Check each passage and add feedback. Confirming adds a new assessment. Requesting a revision preserves the scores until the next assessment.
+5. Inspect the academy matrix by learner or score. Filter by assessment date and pillar. Compare the competency trend with the project mean, open a point for its source records or download CSV.
+6. Switch back to the learner, set a practice goal and print the portfolio. Each distinct project counts once towards a goal using its most recent version.
 
-The six-week cohort is fixed synthetic data. Test entries stay separate. The original rationale, OECD references and interpretation limits are under **Framework**.
+## Scoring
+
+The illustrative rubric gives equal weight to AI task selection, prompting and context, output verification, responsible AI use and workflow impact. Level 4 in each pillar is a demonstration target. It is a design choice for this demo.
+
+- Every assessment has an effective date in Singapore and a separate timestamp. For each pillar, the most recent supported rating through the end date counts. Same-day ties use the latest timestamp. Courses and self-reported practice indicators carry no points.
+- A profile mean requires all five pillars. Partial projects update only supported pillars. Reports include provisional work on save. The dashboard shows coverage, and the records and CSV identify status and assessment method.
+- The organisation score averages complete profiles once each. The initial scores are 3.8, 2.8, 4.4, 3.0 and 5.0, giving **3.80/5**. Two learners meet the target across all five pillars.
+- Matched growth is the average of each eligible person's change between the first and last assessment dates within the filter. Both daily snapshots must be complete. Initial matched growth is **+1.68**. A trend point instead averages all eligible people as of that day, so its coverage can change.
+- The project mean counts every complete assessment in the filter, including reassessments. The initial total is 64 across 22 assessments, or **2.91/5**. The intervention table compares nearby complete projects before and after a course. This cannot establish causation.
 
 ## Scope
 
-This is a single-browser prototype. Data including extracted document text is saved locally. Use synthetic, non-confidential materials. Role switching simulates review without authenticating reviewers. The local scores are formative suggestions. They should not be used for employment decisions or as proof of impact.
+The bundled samples have authored scores. With an available English on-device model, the browser can suggest scores and extract course details through the Prompt API. Otherwise local wording rules provide a labelled fallback. Longer text also uses rules. Suggested course links use wording only. A quoted passage must occur in the work sample, but matching text cannot establish its accuracy. Check each passage and rubric level. This is a formative prototype and has no validated performance thresholds.
 
-Where the browser has an available English language model, the workspace can use the on-device Prompt API. The fallback uses local rules. Check each passage against the source. A missing score remains unassessed. An overall mean requires every objective.
+Only use synthetic, non-confidential material. Extracted text, drafts, feedback and scores stay in the current browser profile. Learner switching and reviews simulate roles without authentication or cross-device synchronisation. Earlier local course-specific work can be reassessed separately. Its original marks are excluded from the common rubric.
 
-The public GitHub repository contains the demo source. The [public ChatGPT Site](https://growth-signal.medthilda-teo-qing-c.chatgpt.site) has its own deployment process. Changes to this repository do not automatically deploy to the Site.
 
 ## Third-party assets
 
