@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Growth Signal — A data-driven L&amp;D framework</title>
+<meta name="description" content="Follow one analyst and 40 learners through six weeks of practice. Explore the work, the scores and the decisions behind a growth portfolio.">
+<link rel="icon" href="mark.svg">
+<link rel="preload" href="fonts/Fraunces_400Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="data.js" defer></script><script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip navigation</a>
+<header><div class="wrap bar">
+<a class="brand" href="./"><img src="mark.svg" alt="" width="34" height="34">Growth Signal</a>
+<nav id="navigation" aria-label="Framework"><a href="#problem" aria-current="location">The problem</a><a href="./#learner">Learner</a><a href="./#portfolio">Portfolio</a><a href="./#system">System</a><a href="#limits">Limits</a></nav>
+<a class="outline refs" href="./">Workspace</a>
+<button id="menu" aria-expanded="false" aria-controls="navigation" aria-label="Navigation menu"><i data-icon="menu"></i></button>
+</div></header>
+<main id="main">
+<section id="problem">
+<div class="wrap hero">
+<div class="intro">
+<div class="eyebrow">A data-driven L&amp;D framework</div>
+<h1>Certificates say<br>you attended.<br>Nothing says<br><em>you grew.</em></h1>
+<p>We track attendance and ask people how they felt. Six weeks later, can we show what they do better?</p>
+<div class="actions"><a class="primary" href="./"><i data-icon="trend"></i>Open learner view</a><a class="plain" href="#evidence">See the evidence</a></div>
+</div>
+<figure class="art" aria-label="Illustration of Learner 07’s growth. Select a milestone for their mean score.">
+<canvas id="wave" aria-hidden="true"></canvas>
+<div id="pins"></div>
+<figcaption class="sr">An illustrative rising landscape. The labelled milestones give the mean scores from the growth table below.</figcaption>
+</figure>
+</div>
+<div id="evidence">
+<div class="wrap">
+<div class="facts">
+<div class="facthead"><div class="eyebrow">The evidence</div><h2>Training and pay</h2><button class="source" data-dialog="sources">OECD, 2026 <i data-icon="book"></i></button></div>
+<div class="metric"><strong>17.5%</strong><b>Singapore</b><span>Higher hourly wages</span></div>
+<div class="metric"><strong>4.9%</strong><b>OECD average</b><span>Higher hourly wages</span></div>
+<div class="finding"><i data-icon="seal"></i><h3>And the certificate?</h3><p>The OECD found no statistically significant wage difference between training that issued a certificate and training that didn’t.</p></div>
+</div>
+<div class="context"><p>In the OECD’s 2022–23 Survey of Adult Skills, employees who took non-formal, job-related training in the previous 12 months earned more per hour than those who didn’t, after adjusting for measured worker, job and firm characteristics.</p><p><b>These are cross-sectional associations, not causal estimates.</b> A hiring manager can’t reward growth they can’t see. What evidence could a learner take away instead?</p></div>
+</div></div>
+</section>
+<section class="block wrap" id="growth">
+<div class="eyebrow">Growth · Individual view</div>
+<h2>Where did the learner improve?</h2>
+<p class="lead">On day one, Learner 07 wrote a decision brief using an AI summary. Each week, the analyst tried a new brief against the same four criteria. A final pass mark would hide the weeks when progress stalled.</p>
+<div class="strip"><div class="identity"><span class="avatar"><i data-icon="person"></i></span><span><b>Learner 07</b><small>Analyst</small></span></div><div class="stats"><div><small>Baseline</small><b data-avg="0"></b></div><div><small>Week 6</small><b data-avg="6"></b></div><div><small>Mean gain</small><b class="blue" id="gain"></b></div></div><button class="outline" data-dialog="rubric"><i data-icon="list"></i>View rubric</button></div>
+<div class="columns"><article class="panel">
+<div class="row"><h3>Rubric trajectory</h3><button class="tablebtn" data-table="growthPlot"><i data-icon="table"></i>Data table</button></div>
+<div class="filter" id="criteria" role="group" aria-label="Filter by criterion"></div>
+<div id="growthPlot"></div><p class="insight" id="growthInsight" aria-live="polite"></p>
+</article>
+<article class="panel"><h3>Lead indicators</h3><p class="muted">What happened between work samples?</p>
+<div id="practice"></div>
+<p class="note">Practice quality counts completed steps out of five, from checking the source to revising the brief. Learner 07 reported weekly use at work.</p></article></div>
+</section>
+<section class="block tinted" id="portfolio"><div class="wrap">
+<div class="port-intro"><div class="eyebrow">Portfolio · Learner view</div>
+<h2>What can I show an employer?</h2>
+<div class="candidates"><div><b>Candidate A</b><p>“Attended advanced programme.”</p></div><div><b>Candidate B</b><p>“Here are my first and final briefs, how my scores changed and what my manager saw at work.”</p></div></div>
+<p class="lead">L&amp;D’s product is evidence of capability. A learner can make a stronger case for being hired when an employer can inspect the work.</p></div>
+<div class="panel dossier" id="learner-07">
+<div class="row"><div><div class="label">Growth portfolio · Synthetic example</div><h3>Learner 07 <span> / Analyst</span></h3></div>
+<div class="actions"><button class="outline" id="print"><i data-icon="print"></i>Print</button><button class="primary" id="share"><i data-icon="link"></i>Copy link</button></div></div>
+<div id="shareStatus" role="status"></div>
+<p class="task"><b>Decision brief</b> &nbsp; Should we extend a pilot? Both samples use the same case so a reviewer can compare the reasoning.</p>
+<div class="pair samples"><article>
+<div class="row"><b>Before · Day 1</b><strong data-avg="0"></strong></div>
+<blockquote>“The AI summary says the pilot cut waiting times by 30%. It went well. We should roll it out to every team.”</blockquote>
+<p>The brief accepts the headline figure without checking the underlying records.</p>
+</article><article>
+<div class="row"><b>After · Week 6</b><strong data-avg="6"></strong></div>
+<blockquote>“Extend the pilot for two weeks. The log shows a fall from 10 days to 8, a 20% drop. The AI summary says 30%. We had fewer requests, so check a week with similar volume before expanding.”</blockquote>
+<p>The analyst corrects the calculation and names a check that could change the decision.</p>
+</article></div>
+<div class="columns proof"><article><div class="row"><h3>Rubric trajectory</h3><button class="tablebtn" data-table="folioPlot"><i data-icon="table"></i>Data table</button></div><div id="folioPlot"></div></article>
+<article class="validation"><div class="label"><i data-icon="seal"></i>Supervisor validated</div><blockquote>“Applied the skill in live work; improvement confirmed”</blockquote><p>In a live brief, Learner 07 checked the source log and corrected a percentage before the team reviewed it.</p><b>Alex Lee</b><small>Team Supervisor</small></article></div>
+</div>
+</div></section>
+<section class="block wrap" id="system">
+<div class="eyebrow">System · Management view</div><h2>What should change next?</h2>
+<p class="lead">The same rubric now covers 40 analysts, including Learner 07. Each week, the team sets a target, collects a brief, looks for stalls and decides what to change.</p>
+<div class="columns loggrid">
+<article class="panel"><div class="row"><h3>Where the cohort gets stuck</h3><button class="tablebtn" data-table="heat"><i data-icon="table"></i>Data table</button></div><p class="muted">Mean score by criterion · 40 learners · 1–5</p><div id="heat"></div>
+<div class="scale">Lower <span></span> Higher</div>
+<p class="insight" id="heatInsight" aria-live="polite"></p></article>
+<article class="panel decisions"><h3>Decision log</h3><p class="muted">Select an entry to highlight its evidence.</p><div id="log"></div></article></div>
+<article class="panel average">
+<div class="row"><h3>The average hides everything</h3><button class="tablebtn" data-table="systemPlot"><i data-icon="table"></i>Data table</button></div>
+<div class="columns"><div><div class="switch" role="group" aria-label="Display by starting proficiency"><button aria-pressed="true" id="overall">Cohort average</button><button aria-pressed="false" id="split">Split by proficiency</button></div>
+<div id="systemPlot"></div></div>
+<div class="readout"><div class="label">Baseline to week 6</div><div aria-live="polite" id="readout"></div><p class="note">Groups are fixed by day-one mean score. With 40 learners, the middle third has 14 people and the other two have 13 each.</p></div></div></article>
+<article class="panel participation"><div class="pair"><div><div class="label">Participation equity</div><h3>Who isn’t learning yet?</h3><p>An attendance list starts with the 40 who joined. Start with all 50 eligible colleagues and 10 more people come into view.</p>
+<div class="people" aria-hidden="true"></div><table class="counts"><caption class="sr">Participation among 50 eligible colleagues, synthetic</caption><tbody><tr><th scope="row"><span></span>Learning</th><td>40 (80%)</td></tr><tr><th scope="row"><span></span>Not yet learning</th><td>10 (20%)</td></tr></tbody></table>
+</div><div><div class="label">OECD · 2025</div><h3>A 38-point participation gap</h3><p>Across OECD countries and economies, <b>23%</b> of adults at the lowest literacy level (Level 1 or below) participated in adult learning in the previous 12 months, compared with <b>61%</b> at the highest (Level 4 or above).</p><p>That’s a reason to ask the ten colleagues about access, timing and support. Their absence tells us nothing about their literacy.</p><button class="source" data-dialog="sources">Trends in Adult Learning <i data-icon="book"></i></button></div></div></article>
+</section>
+<section id="limits" class="block tinted"><div class="wrap pair"><div><div class="eyebrow">Honest limits</div><h2>What the data can tell us.</h2></div><div><p>All demo data, work samples and validation are synthetic. In a real deployment, compare cohorts with similar starting points and look for evidence that learning contributed to change. Those comparisons alone cannot establish causation.</p><p>The OECD associations give us a reason to measure growth. They promise no pay rise or hiring outcome.</p></div></div></section>
+</main>
+<footer class="wrap"><a class="brand" href="#problem"><img src="mark.svg" alt="" width="30" height="30">Growth Signal</a>
+<p>All data synthetic, for illustration. References: OECD Returns to Skills and Training (2026), <a href="https://doi.org/10.1787/e3adbf54-en">doi.org/10.1787/e3adbf54-en</a>; <a href="https://doi.org/10.1787/ec0624a6-en">OECD Trends in Adult Learning (2025)</a>.</p></footer>
+<dialog id="sources" aria-labelledby="sourceTitle"><form method="dialog"><button aria-label="Close"><i data-icon="close"></i></button></form><h2 id="sourceTitle">References</h2>
+<h3><a href="https://doi.org/10.1787/e3adbf54-en" target="_blank" rel="noopener">OECD, Returns to Skills and Training (2026)</a></h3>
+<p>Chapter 2, Figures 2.1 and 2.8. Adjusted hourly wage associations and the comparison by certificate status for employees aged 25–65 in the 2022–23 Survey of Adult Skills. The survey is cross-sectional and cannot establish causation.</p>
+<h3><a href="https://doi.org/10.1787/ec0624a6-en" target="_blank" rel="noopener">OECD, Trends in Adult Learning (2025)</a></h3>
+<p>Figure 2.11 compares participation at different literacy levels. The 38 percentage point gap is an OECD average, separate from this demo’s synthetic participation data.</p></dialog>
+<dialog id="rubric" aria-labelledby="rubricTitle"><form method="dialog"><button aria-label="Close"><i data-icon="close"></i></button></form><h2 id="rubricTitle">Scoring the brief</h2><p>Each criterion is scored from 1 to 5. Scores of 2 and 4 sit between the examples below. The four criteria carry equal weight.</p><div id="anchors"></div></dialog>
+<dialog id="tables" aria-labelledby="tableTitle"><form method="dialog"><button aria-label="Close"><i data-icon="close"></i></button></form><h2 id="tableTitle"></h2><div id="tableContent"></div></dialog>
+</body></html>

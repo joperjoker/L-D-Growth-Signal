@@ -29,7 +29,7 @@ This is a single-browser prototype. Data including extracted document text is sa
 
 Where the browser has an available English language model, the workspace can use the on-device Prompt API. The fallback uses local rules. Check each passage against the source. A missing score remains unassessed. An overall mean requires every objective.
 
-The public GitHub repository contains the demo source. The private ChatGPT Site has its own deployment process. Changes to this repository do not automatically deploy to the Site.
+The public GitHub repository contains the demo source. The [public ChatGPT Site](https://growth-signal.medthilda-teo-qing-c.chatgpt.site) has its own deployment process. Changes to this repository do not automatically deploy to the Site.
 
 ## Third-party assets
 
