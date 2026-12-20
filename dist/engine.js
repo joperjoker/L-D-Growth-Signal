@@ -62,7 +62,7 @@ async function analyseText(raw,course,allowAI,signal){
   }
   if(json.matches?.length!==course.goals.length)throw Error('Incomplete response');
   const result=json.matches.map(m=>{
-   if(!Number.isInteger(m.score)||m.score<1||m.score>5||!clean(m.quote)||attendanceOnly(clean(m.quote))||!raw.includes(clean(m.quote)))return {quote:'',score:null,reason:'No verified excerpt. Select an exact passage or leave this unassessed.'};
+   if(!Number.isInteger(m.score)||m.score<1||m.score>5||!clean(m.quote)||attendanceOnly(clean(m.quote))||coachingOnly(clean(m.quote))||!raw.includes(clean(m.quote)))return {quote:'',score:null,reason:'No verified excerpt. Select an exact passage or leave this unassessed.'};
    return {quote:clean(m.quote),score:m.score,reason:clean(m.reason).slice(0,400)};
   });
   return {result,method:'On-device AI'};

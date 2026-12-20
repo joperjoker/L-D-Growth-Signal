@@ -17,24 +17,22 @@ Open [the workspace](http://localhost:8080) in a modern browser. The site runs w
 
 ## Try the workflow
 
-1. Select **Switch learner** and compare Morgan’s and Riley’s profiles. Open **AI rubric** to see what levels 1–5 mean for each pillar.
-2. Select **Add course**, **Use example** and **Extract course**. Check the objectives, outline and materials. Save the course and check that the competency score stays the same.
-3. Open the course and log a related project. Use the example or supply a synthetic work sample. Check the passages, scores and suggested course links. Unassessed pillars stay blank.
-4. **Submit for review**. Switch to **System** and open the review queue. Check each passage and add feedback. Confirming adds a new assessment. Requesting a revision preserves the scores until the next assessment.
-5. Inspect the academy matrix by learner or score. Filter by assessment date and pillar. Compare the competency trend with the project mean, open a point for its source records or download CSV.
-6. Switch back to the learner, set a practice goal and print the portfolio. Each distinct project counts once towards a goal using its most recent version.
+1. In **Growth**, choose **See Jamie's example**. Follow the pilot assignment from the first brief to a supervisor’s question, the reconciliation sheet, the corrected calculation and the later planning decision. Assignments, relationships and courses (ARC) use 70-20-10 as a design heuristic only.
+2. In **Portfolio**, compare two complete, comparable reviews on different dates. Jamie’s original and revised intake briefs take priority when both are available. The print sheet excludes local titles, excerpts, files and notes. Reviewers and workplace observers are fictional.
+3. In **System**, inspect the recommendation and next check. Incomplete coverage takes priority. Otherwise the lowest share at level 4 guides the choice, with the lowest mean breaking ties. Change the date window, inspect the source records and download the filtered CSV.
+4. Use **Log work evidence** to try a synthetic excerpt. Course links, coaching and ratings are optional. Submit the self-assessment, open the simulated review queue in System and confirm a supported score or request a revision. The queue covers all dates. Existing browser data remains local.
 
 ## Scoring
 
 The illustrative rubric gives equal weight to AI task selection, prompting and context, output verification, responsible AI use and workflow impact. Level 4 in each pillar is a demonstration target. It is a design choice for this demo.
 
-- Every assessment has an effective date in Singapore and a separate timestamp. For each pillar, the most recent supported rating through the end date counts. Same-day ties use the latest timestamp. Courses and self-reported practice indicators carry no points.
-- A profile mean requires all five pillars. Partial projects update only supported pillars. Reports include provisional work on save. The dashboard shows coverage, and the records and CSV identify status and assessment method.
+- Every assessment has an effective date in Singapore and a separate timestamp. For each pillar, the most recent supported rating within the selected period counts. Same-day ties use the latest timestamp. Courses and self-reported practice indicators carry no points.
+- A profile mean requires all five pillars. Partial projects update only supported pillars. Self-assessments and pending submissions appear as activity only. Only reviewed work enters capability scores, goals and growth. Three separately dated observations document workplace use. The dashboard shows coverage, and the records and CSV identify status and assessment method.
 - The organisation score averages complete profiles once each. The initial scores are 4.0, 2.6, 4.2, 3.2 and 3.4, giving **3.48/5**. Two learners meet the target across all five pillars.
 - Matched growth is the average of each eligible person's change between the first and last assessment dates within the filter. Both daily snapshots must be complete. Initial matched growth is **+0.56**. A trend point instead averages all eligible people as of that day, so its coverage can change.
-- The project mean counts every complete assessment in the filter, including reassessments. The initial total is 86 across 27 assessments, or **3.19/5**. For each course in the filter, compare the target pillar on the last complete earlier project with the first different, explicitly linked complete project after the course through the end date. The earlier project may predate the filter. Courses without a target use project means. This cannot establish causation.
+- The project mean counts every complete assessment in the filter, including reassessments. The initial total is 86 across 27 assessments, or **3.19/5**. For each course in the filter, compare the target pillar on the last complete earlier project with the first different, explicitly linked complete project after the course through the end date. Both projects must be in the filter. Courses without a target use project means. This cannot establish causation.
 
-## Practical significance
+## Sustained change under the demo rule
 
 The decision is independent of attendance and the raw first-to-last change. Each project uses its latest version within the filter. Complete, reviewed projects must belong to the same task family with comparable difficulty and assistance. The seeded records simulate that judgement. For new submissions, reviewers must explicitly confirm comparability. On a shared date, only the latest eligible project enters the comparison.
 
@@ -46,7 +44,7 @@ Design references include [CDC guidance on learning transfer](https://www.cdc.go
 
 ## Scope
 
-The bundled samples have authored scores. With an available English on-device model, the browser can suggest scores and extract course details through the Prompt API. Otherwise local wording rules provide a labelled fallback. Longer text also uses rules. Suggested course links use wording only. A quoted passage must occur in the work sample, but matching text cannot establish its accuracy. Check each passage and rubric level. This is a formative prototype and has no validated performance thresholds.
+The bundled samples have authored scores. The short flow uses local wording rules. In the full flow, with an available English on-device model, the browser can suggest scores and extract course details through the Prompt API. Otherwise local wording rules provide a labelled fallback. Longer text also uses rules. Suggested course links use wording only. A quoted passage must occur in the work sample, but matching text cannot establish its accuracy. Check each passage and rubric level. This is a formative prototype and has no validated performance thresholds.
 
 Only use synthetic, non-confidential material. Extracted text, drafts, feedback and scores stay in the current browser profile. Learner switching and reviews simulate roles without authentication or cross-device synchronisation. Earlier local course-specific work can be reassessed separately. Its original marks are excluded from the common rubric.
 

@@ -60,7 +60,7 @@ const academy=[
  'I recalculated (10 − 8) ÷ 10 as 20% from the intake log and corrected the AI estimate of 30%.',
  'I removed identifying comments from the appendix and had the planning lead approve the release.',
  'The team used the revised brief. Preparing it took 35 minutes against 50 for the previous comparable pack.']
- ],feedback:'Applied the skill in live work; improvement confirmed. The corrected calculation changed the recommendation we took to the meeting.',validator:'Alex Lee · Team Supervisor'},
+ ],feedback:'The revised brief corrects the percentage and limits the recommendation to one team.',validator:'Alex Lee · Team Supervisor'},
  {id:12,name:'Morgan Lim',role:'Operations lead',years:15,series:'Shift decisions based on queue exceptions',
  context:'Morgan coordinates cover across two shifts. The handover window is ten minutes, and the detailed event log sits outside the dashboard. Staff sometimes act on a headline count before reconciling it.',
  transition:'From manual scheduling to supervising AI recommendations',strength:'Recognises when queue alerts deserve a second look.',support:'Schedule ten protected minutes with a data steward before handover. Bring a corrected count and its source to the next two shifts.',
@@ -254,8 +254,8 @@ function makeProfile(bio){
   const raw=brief+'\n\nAI working notes\n'+notes.join('\n');
   const matches=notes.map((quote,i)=>({score:+levels[i],quote,reason:criteria[i]+' · '+rubric[i][+levels[i]-1]}));
   return {id:'work-'+id+'-'+w,seed:true,comparable:true,title,day,date:displayDay(day),logged:day+'T07:00:00.000Z',raw,
-   applied:matches[4].score>=3,quality:id===7&&w?[2,3,3,4,4,5][w-1]:null,
-   courseId:link?courses[link-1].id:'',method:'Synthetic academy review',status:last?'Validated':'Reviewed',
+   applied:null,quality:id===7&&w?[2,3,3,4,4,5][w-1]:null,
+   courseId:link?courses[link-1].id:'',method:'Synthetic academy review',status:'Reviewed',
    feedback:last?bio.feedback:'',validator:last?bio.validator:'',matches}
  });
  return {id,title:name,goals:objectives,labels:criteria,projects,courses,goal:{...bio.goal}}

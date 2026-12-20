@@ -90,7 +90,7 @@ function inputFlow(){
  <label class="upload">${icon('folder',24)}<span><b>Choose files or drop them here</b><small>PDF, DOCX, PPTX, TXT, MD or CSV · 8 MB per file</small></span><input type="file" multiple accept=".txt,.pdf,.md,.csv,.docx,.pptx" id="files"></label><p class="note" id="fileMsg" role="status">${esc(flow.files)}</p>
  <div class="row inline"><b>${b?'Course text':'Work sample'}</b>${button('Use example','example','linkBtn')}</div>
  <textarea id="raw" rows="5" maxlength="60000" aria-label="${b?'Course text':'Work sample'}" placeholder="${b?'Paste your objectives, outline and materials…':'Paste your project or an extract here…'}">${esc(flow.raw)}</textarea>
- ${b?'':`<div class="row practiceFields">${check('applied','Applied at work',flow.applied)}<label>Practice quality <select id="quality"><option value="">Unrated</option>${[1,2,3,4,5].map(n=>`<option value="${n}" ${flow.quality==n?'selected':''}>${n} / 5</option>`).join('')}</select></label></div>`}
+ ${b?'':`<div class="row practiceFields">${check('applied','I used this at work (self-report)',flow.applied)}<label>Practice quality <select id="quality"><option value="">Unrated</option>${[1,2,3,4,5].map(n=>`<option value="${n}" ${flow.quality==n?'selected':''}>${n} / 5</option>`).join('')}</select></label></div>`}
  <p class="note" id="analysisStatus" role="status">Checking analysis mode…</p><p class="note">Use anonymised examples. Drafts and extracted text stay in this browser.</p>`,
  button('Discard draft','discard','linkBtn')+button(b?'Extract course':'Assess project','analyse','primary'),steps(false,b));
  readyAI().then(ok=>{if(t===token&&$('analysisStatus'))$('analysisStatus').textContent=state.ai&&ok?'On-device AI available for English text up to 14,000 characters.':'Local rules · Matches wording and suggests provisional scores. No AI model in use.'});
@@ -137,9 +137,9 @@ function confirmFlow(){
  if(!b)previewScore()
 }
 function previewScore(){
- const avg=projectMean({matches:flow.result}),older=historyOf(course).filter(e=>e.day<=flow.day),previous=skillState(older);
+ const avg=projectMean({matches:flow.result}),older=historyOf(course).filter(e=>reviewed(e)&&e.day<=flow.day),previous=skillState(older);
  const latest=skillState([...older,{matches:flow.result}]);
- $('previewScore').textContent=`Project · ${avg==null?'Partial evidence':fmt(avg)+' / 5'} · Profile on this date · ${value(latest.score)} / 5`;
+ $('previewScore').textContent=`Project · ${avg==null?'Partial evidence':fmt(avg)+' / 5'} · Self-assessment only · Reviewed scores unchanged`;
  flow.result.forEach((m,i)=>$('difference'+i).textContent=m.score?`${rubric[i][m.score-1]} · ${delta(m.score,previous.scores[i])} vs previous`:'No update to this pillar.')
 }
 function complete(submit=false){
@@ -154,7 +154,7 @@ function complete(submit=false){
   if(course.courses.find(c=>c.id===flow.courseId)?.day>flow.day)return error('The linked course is later than the assessment. Go back and check the date.');
   for(const [i,m] of flow.result.entries()){
    m.quote=clean(m.quote);
-   if(m.score&&attendanceOnly(m.quote))return error('Provide evidence from the project, beyond attendance.','quote'+i);
+   if(m.score&&(attendanceOnly(m.quote)||coachingOnly(m.quote)))return error('Provide evidence from the project, beyond attendance.','quote'+i);
    if((m.score&&!m.quote)||(m.quote&&!flow.raw.includes(m.quote)))return error('Paste an exact source passage for this score, or clear the excerpt and choose Unassessed.','quote'+i);
   }
   if(!flow.result.some(m=>m.score))return error('A project needs at least one supported pillar. Record attendance under Add course.','quote0');
@@ -163,20 +163,22 @@ function complete(submit=false){
    if(m.score!==flow.initial[i].score||m.quote!==flow.initial[i].quote)
     m.reason=m.score?'Learner rating · '+rubric[i][m.score-1]:'No rating recorded.'
   });
-  const p={id:previous?.id||uid(),title,raw:clean(flow.raw),files:flow.files,applied:flow.applied,quality:Number(flow.quality)||null,courseId:flow.courseId,day:flow.day,date:displayDay(flow.day),logged:new Date().toISOString(),method:flow.method+(flow.result.some((m,i)=>m.score!==flow.initial[i].score||m.quote!==flow.initial[i].quote)?' · Learner adjusted':''),matches:flow.result,initial:flow.initial,status:submit?'In review':'Self-assessed',history:previous?[...(previous.history||[]),{...previous,history:undefined}]:[]};
+  const p={id:previous?.id||uid(),coaching:previous?.coaching||flow.coaching||'',coachingDay:previous?.coachingDay||flow.day,title,raw:clean(flow.raw),files:flow.files,applied:flow.applied,quality:Number(flow.quality)||null,courseId:flow.courseId,day:flow.day,date:displayDay(flow.day),logged:new Date().toISOString(),method:flow.method+(flow.result.some((m,i)=>m.score!==flow.initial[i].score||m.quote!==flow.initial[i].quote)?' · Learner adjusted':''),matches:flow.result,initial:flow.initial,status:submit?'In review':'Self-assessed',history:previous?[...(previous.history||[]),{...previous,history:undefined}]:[]};
   if(previous)projects[projects.indexOf(previous)]=p;else projects.push(p);
-  projects.sort(chron);range='all'
+  projects.sort(chron)
  }
  delete state.drafts[flow.key];save();editor.close();render();
- toast((b?'Course logged. Scores unchanged.':submit?'Submitted. Open System to review.':'Project saved. Your growth record is updated.')+(storageOK?'':' Session only.'))
+ toast((b?'Course logged. Scores unchanged.':submit?'Awaiting review. Reviewed scores are unchanged.':'Saved as self-assessed. Reviewed scores are unchanged.')+(storageOK?'':' Session only.'))
 }
 function showProject(key,review=false){
- const c=state.profiles.find(x=>x.projects.some(p=>p.id===key)),p=c.projects.find(t=>t.id===key);
- const older=historyOf(c).filter(e=>chron(e,p)<0),prev=skillState(older),base=older[0];
+ const c=state.profiles.find(x=>x.projects.some(p=>p.id===key)),p=evidenceVersion(c.projects.find(t=>t.id===key),c.id,key);
+ const older=historyOf(c).filter(e=>reviewed(e)&&chron(e,p)<0),prev=skillState(older),base=older[0];
  const actions=review&&p.status==='In review'?button('Request revision','return:'+key)+button('Confirm evidence','confirm:'+key,'primary'):review||p.seed?'':p.status==='Revision requested'?button('Revise project','revise:'+key,'primary'):p.status==='Self-assessed'?button('Edit assessment','editScores:'+key)+button('Submit for review','send:'+key,'primary'):'';
- modal(p.title,`<p>${esc(c.title)} · Assessed ${displayDay(p.day)}<br>Logged ${sgTime(p.logged)}<br>${esc(c.courses.find(k=>k.id===p.courseId)?.title||'Independent project')}</p><div class="row"><b>${esc(p.status)}</b><b>${value(projectMean(p))} / 5</b></div>
- <small>${esc(p.method)} · ${p.applied?'Applied at work':'No workplace use recorded'} · Practice quality ${p.quality||'—'}</small>
- ${p.feedback?`<p class="insight">${esc(p.feedback)}<small>${p.seed?esc(p.validator)+' · Synthetic':'Local review simulation'}</small></p>`:''}
+ modal(p.title,`<p>${esc(c.title)} · Assessed ${displayDay(p.day)}<br>Logged ${sgTime(p.logged)}<br>${esc(c.courses.find(k=>k.id===p.courseId)?.title||'Independent project')}</p><div class="row"><b>${displayStatus(p)}</b><b>${reviewed(p)?'Reviewed':'Provisional'} · ${value(projectMean(p))} / 5</b></div>
+ <small>${esc(p.method)} · ${!p.seed&&p.applied?'Self-reported use':'No self-report'} · Practice quality ${p.quality||'—'}</small>
+ ${p.feedback?`<p class="insight">${esc(p.seed?profileBio(c).feedback:p.feedback)}<small>${p.seed?esc(p.validator)+' · Synthetic':'Local review simulation'}</small></p>`:''}
+ <p class="note">Reviewer identities are simulated. Only reviewed work contributes to scores.</p>
+ ${p.coaching?`<p>Coaching · ${esc(p.coaching)}</p>`:''}
  ${projectContext(p)}${rawPreview(p.raw,p.files)}${alignment(c.courses.find(k=>k.id===p.courseId),p.matches)}
  ${p.matches.map((m,i)=>`<section class="match"><div class="row"><b>${criteria[i]}</b>${review&&actions?scoreSelect(i,m):'<b>'+(m.score?m.score+' / 5':'Unassessed')+'</b>'}</div>
  <p>${m.quote?'“'+esc(m.quote)+'”':'No supporting excerpt.'}</p><small>${esc(m.reason)}</small>
@@ -195,7 +197,7 @@ function decision(action,key){
   if(action==='confirm'){
    const matches=p.matches.map((m,i)=>({...m,score:Number(val('score'+i))||null}));
    if(!matches.some(m=>m.score))return error('Keep at least one supported score.');
-   if(matches.some(m=>m.score&&(!m.quote||attendanceOnly(m.quote)||!p.raw.includes(m.quote))))return error('Request a revision to supply evidence for unassessed pillars.');
+   if(matches.some(m=>m.score&&(!supported(p.raw,m)||coachingOnly(m.quote))))return error('Request a revision to supply evidence for unassessed pillars.');
    p.history=[...(p.history||[]),{...p,history:undefined}];
    matches.forEach((m,i)=>{m.reason=m.score?'Reviewer rating · '+rubric[i][m.score-1]:'No rating recorded.'});
    p.comparable=$('comparable').checked;p.matches=matches;p.method='System review · Local simulation';p.day=dateKey();p.date=displayDay(p.day);p.logged=new Date().toISOString();
@@ -214,6 +216,16 @@ document.addEventListener('click',e=>{
  switch(act){
  case 'newCourse':startFlow(true);break;
  case 'editCourse':startFlow(true,null,true);break;
+ case 'jamie':guidedStart();break;
+ case 'receipts':receipts();break;
+ case 'quick':quickLog();break;
+ case 'discardQuick':delete state.drafts['quick:'+course.id];save();editor.close();break;
+ case 'quickSave':quickSave();break;
+ case 'advanced':{
+  const data=quickData(),key=course.id+':work';
+  if(!state.drafts[key])state.drafts[key]={...data,key,b:false,applied:false,files:'',quality:''};
+  startFlow(false);break
+ }
  case 'newProject':startFlow(false);break;
  case 'editScores':{
   const p=projects.find(p=>p.id===key);
@@ -232,18 +244,18 @@ document.addEventListener('click',e=>{
  case 'back':readSecond();inputFlow();draft();break;
  case 'finish':case 'submit':complete(act==='submit');break;
  case 'profiles':profiles();break;
- case 'person':state.active=Number(key);dimension=-1;editor.close();save();go('learner');break;
+ case 'person':guided=false;state.active=Number(key);dimension=-1;editor.close();save();go('learner');break;
  case 'bio':showProfile(state.profiles.find(p=>p.id===Number(key)));break;
  case 'detail':details(key);break;
- case 'related':startFlow(false,null,false,key);draft();break;
+ case 'related':quickLog(key);break;
  case 'method':method();break;
  case 'rules':ruleInfo();break;
  case 'signal':inspectSignal(+key);break;
  case 'classInfo':details(el.dataset.action.split(':')[2],state.profiles.find(p=>p.id===+key));break;
  case 'goal':goalForm();break;
  case 'saveGoal':course.goal={index:+val('targetSkill'),level:+val('targetLevel'),count:+val('targetCount')};save();editor.close();render();toast('Personal goal saved.');break;
- case 'range':if(key==='custom'){modal('Choose assessment dates',`<p>Dates use Singapore time. The end date sets the snapshot for each learner.</p><label class="field">From<input id="from" type="date" min="2000-01-01" max="${dateKey()}" value="${from}"></label><label class="field">To<input id="to" type="date" min="2000-01-01" max="${dateKey()}" value="${to}"></label>`,button('Apply dates','applyDates','primary'))}else{range=key;render()}break;
- case 'applyDates':if(!val('from')||!val('to')||val('from')>val('to')||!$('from').checkValidity()||!$('to').checkValidity())return error('Choose a valid start and end date through today.','from');customFrom=val('from');customTo=val('to');range='custom';editor.close();render();break;
+ case 'range':if(key==='custom'){modal('Choose assessment dates',`<p>Only records within both dates count. Dates use Singapore time.</p><label class="field">From<input id="from" type="date" min="2000-01-01" max="${dateKey()}" value="${from}"></label><label class="field">To<input id="to" type="date" min="2000-01-01" max="${dateKey()}" value="${to}"></label>`,button('Apply dates','applyDates','primary'))}else{range=key;render();document.querySelector('[data-action="range:'+key+'"]')?.focus({preventScroll:true})}break;
+ case 'applyDates':if(!val('from')||!val('to')||val('from')>val('to')||!$('from').checkValidity()||!$('to').checkValidity())return error('Choose a valid start and end date through today.','from');customFrom=val('from');customTo=val('to');range='custom';editor.close();render();document.querySelector('[data-action="range:custom"]')?.focus();break;
  case 'assessments':dayView();break;
  case 'record':{const [,owner,ms,root]=el.dataset.action.split(':');recordView(report.events.find(p=>p.owner===+owner&&Date.parse(p.logged)===+ms&&p.root===root));break}
  case 'profileRecord':{const [,owner,ms,root]=el.dataset.action.split(':');recordView(historyOf(state.profiles.find(c=>c.id===+owner)).find(p=>Date.parse(p.logged)===+ms&&p.root===root));break}
@@ -252,7 +264,7 @@ document.addEventListener('click',e=>{
  case 'rubric':showRubric();break;
  case 'skill':$('criterion').value=key;$('criterion').onchange();$('criterion').focus();break;
  case 'data':progressTable();break;
- case 'print':window.print();break;
+ case 'print':if($('sheet'))window.print();break;
  case 'csv':csv();break;
  case 'system':case 'reviews':go(act);break;
  case 'project':case 'review':showProject(key,act==='review');break;

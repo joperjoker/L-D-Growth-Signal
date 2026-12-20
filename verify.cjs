@@ -117,8 +117,39 @@ assert.equal(overview().score,r.score);
 assert.equal(milestones(jamie,jamie.goal,end).hits.length,2);
 const raw='I checked the AI output against the original records, recalculated the totals and documented the remaining uncertainty.';
 assert.deepEqual(scores(raw),[null,null,5,null,null]);
-const added={id:'new',day:end,logged:end+'T01:00:00Z',raw,matches:rateWork(raw),courseId:'class-7-0'};
+const first=r;assert.equal(overview().totals.courses,16);
+assert.deepEqual(first.totals,{activity:27,log:27,checks:3,courses:15,notes:1});
+assert.equal(nextStep(first).i,2);
+assert.deepEqual(nextStep(first).below.map(x=>x.profile.id),[12,24,31]);
+assert.deepEqual(eligiblePair(first.people[0]).map(p=>p.root),['work-7-0','work-7-6']);
+assert.equal(eligiblePair(summary([jamie],end,end).people[0]).length,0);
+assert.deepEqual(quickRatings(logSample,logQuote).map(m=>m.score),[null,null,4,null,null]);
+for(const quote of ['I attended the AI workshop.','My coach asked me to check the AI output.','I received feedback on AI prompting.','']){
+ assert(quickRatings(quote,quote).every(m=>m.score===null));
+}
+assert(quickRatings(logSample,'invented AI task').every(m=>m.score===null));
+const offsite=structuredClone(profiles);
+for(const person of offsite)for(const p of person.projects){p.applied=true;p.matches[4].score=5}
+assert.equal(summary(offsite,start,end).totals.checks,3);
+assert.equal(summary(profiles,start,'2026-12-14').people[0].checks.length,0);
+assert.equal(summary(profiles,'2026-12-17','2026-12-17').people[0].checks.length,1);
+const changed=structuredClone(profiles);
+changed[0].projects[6].status='In review';
+assert.equal(eligiblePair(summary(changed,start,end).people[0]).at(-1).root,'work-7-5');
+const added={id:'new',status:'Self-assessed',coaching:'PRIVATE COMMENT',title:'PRIVATE PROJECT',day:end,logged:end+'T01:00:00Z',raw,matches:rateWork(raw),courseId:'class-7-0'};
 jamie.projects.push(added);
+for(const status of ['Self-assessed','In review','Revision requested']){
+ added.status=status;
+ const pending=overview();
+ assert.equal(pending.score,r.score);
+ assert.equal(pending.improvement,r.improvement);
+ assert.equal(pending.events.length,27);
+ assert.equal(pending.totals.activity,28);
+ assert.equal(pending.totals.checks,3);
+ assert.equal(milestones(jamie,jamie.goal,end).hits.length,2);
+ assert.equal(toCSV(pending).includes('PRIVATE'),false);
+}
+added.status='Reviewed';
 const after=overview();
 assert.deepEqual(after.people.map(x=>x.score),[4.2,2.6,4.2,3.2,3.4]);
 checkNear(after.score,3.52);
@@ -135,9 +166,14 @@ assert.equal(milestones(jamie,jamie.goal,end).hits.length,3);
 const same=summary(profiles,end,end);
 assert.equal(same.improvement,null);
 assert.equal(trendFor(same,-1).length,1);
-assert.equal(trendFor(same,-1)[0].n,5);
+assert.equal(trendFor(same,-1)[0].n,0);
+assert.equal(same.score,null);
+assert.deepEqual(same.people[0].scores,[null,null,4,null,null]);
+const bad=structuredClone(added);
+bad.history=[];bad.matches[2].quote='fabricated';
+assert.equal(summary([{id:1,projects:[bad],courses:[]}],end,end).events.length,0);
 assert.equal(trendFor(same,-2)[0].n,0);
-assert.equal(summary([{id:1,projects:[added]}],start,end).covered.length,0);
+assert.equal(summary([{id:1,projects:[added],courses:[]}],start,end).covered.length,0);
 const old=structuredClone(profiles);
 old[0].courses.push({id:'class-7-0',title:'Previous demo course',day:start});
 const migrated=upgradeDemo({profiles:old,active:12,drafts:{},legacy:[]});
@@ -151,7 +187,7 @@ console.log('Passed 5 profiles, 27 distinct projects, 135 unique excerpts, 15 li
 `)
 
 // Independent cross-check directly against the source level strings for every inclusive day range.
-eval(['analytics','academy'].map(name=>fs.readFileSync('dist/'+name+'.js','utf8')).join('\n')+`
+eval(['engine','analytics','academy'].map(name=>fs.readFileSync('dist/'+name+'.js','utf8')).join('\n')+`
 const people=academy.map(makeProfile);
 const avg=a=>a.length?a.reduce((sum,v)=>sum+v,0)/a.length:null;
 const close=(a,b)=>a===null||b===null?assert.equal(a,b):assert(Math.abs(a-b)<1e-10);
@@ -161,7 +197,7 @@ for(let left=0;left<=48;left++)for(let right=left;right<=48;right++){
  const from=asDay(left),to=asDay(right),actual=summary(people,from,to),current=[],changes=[],all=[];
  academy.forEach((bio,i)=>{
   const data=bio.samples.filter(p=>p[0]<=right),inRange=data.filter(p=>p[0]>=left);
-  if(data.length)current.push(level(data.at(-1)));
+  if(inRange.length)current.push(level(inRange.at(-1)));
   if(inRange.length>=2)changes.push(level(inRange.at(-1))-level(inRange[0]));
   all.push(...inRange.map(level));
   const last=inRange.at(-1),eligible=inRange.slice(2,-1).filter(p=>last[0]-p[0]>=7);
@@ -181,8 +217,50 @@ for(let left=0;left<=48;left++)for(let right=left;right<=48;right++){
  close(actual.improvement,avg(changes));
  close(actual.projectScore,avg(all));
  assert.equal(actual.events.length,all.length);
+ const csv=exportRows(actual);
+ assert(csv.every(row=>row.length===csv[0].length));
+ assert.equal(csv.filter(row=>row[2]==='Review').length,all.length);
+ assert.equal(csv.filter(row=>row[2]==='Work logged').length,actual.totals.activity);
+ assert.equal(csv.filter(row=>row[2]==='Course').length,actual.totals.courses);
+ assert.equal(csv.filter(row=>row[2]==='Workplace check').length,actual.totals.checks);
+ assert.equal(csv[1][7],avg(current)?.toFixed(2)??'');
+ assert.equal(csv[2][8],avg(changes)?.toFixed(2)??'');
+ for(const x of actual.people){
+  const solo=summary([x.profile],from,to);
+  close(solo.score,x.score);
+  assert.equal(solo.events.length,x.period.length);
+  assert.equal(solo.totals.checks,x.checks.length);
+  for(const p of eligiblePair(x))assert(p.day>=from&&p.day<=to&&p.comparable&&reviewed(p));
+ }
  windows++;
 }
 assert.equal(windows,1225);
 console.log('Passed all '+windows+' inclusive date windows and 6,125 learner classifications.');
 `)
+
+eval(['engine','analytics','academy','story'].map(name=>fs.readFileSync('dist/'+name+'.js','utf8')).join('\n')+`
+const from='2026-11-02',to='2026-12-20',esc=x=>x,value=n=>n;
+const profiles=academy.map(makeProfile);
+const x=summary(profiles,from,to).people[0],pair=eligiblePair(x);
+const sheet=printSheet(x,pair);
+for(const p of pair)assert(sheet.includes(p.matches[2].quote));
+assert(sheet.includes('17 Dec 2026')&&sheet.includes('simulated'));
+const privatePair=pair.map(p=>({...p,seed:false,title:'PRIVATE',files:'PRIVATE',raw:'PRIVATE',matches:p.matches.map(m=>({...m,quote:'PRIVATE'}))}));
+assert(!printSheet(x,privatePair).includes('PRIVATE'));
+const profile=profiles[0];
+const submission={id:'local',day:'2026-12-16',logged:'2026-12-16T01:00:00Z',status:'In review',coaching:'PRIVATE',coachingDay:'2026-12-16',matches:quickRatings(logSample,logQuote),raw:logSample};
+profile.projects.push({...submission,day:'2026-12-19',logged:'2026-12-19T01:00:00Z',status:'Reviewed',history:[submission]});
+const review=summary(profiles,'2026-12-19',to);
+assert.deepEqual(review.people[0].scores,[null,null,4,null,null]);
+assert.equal(review.score,null);
+assert.equal(review.totals.notes,0);
+assert.equal(summary(profiles,'2026-12-16','2026-12-16').totals.notes,1);
+assert.equal(summary(profiles,from,to).totals.notes,2);
+assert.equal(summary(profiles,from,to).totals.activity,28);
+assert.equal(review.totals.checks,0);
+assert(!toCSV(review).includes('PRIVATE'));
+for(const q of ['My manager suggested checking the AI output.','AI summary','I attended an AI verification workshop.']){
+ assert(quickRatings(q,q).every(m=>!m.score));
+}
+console.log('Passed print privacy, partial reviews, independent checks, dated coaching and CSV exclusions.');
+`);

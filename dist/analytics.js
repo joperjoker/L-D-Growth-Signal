@@ -12,7 +12,18 @@ const combined=values=>values.length===criteria.length&&values.every(observed)?m
 const projectMean=p=>p?combined(p.matches.map(m=>m.score)):null;
 const scored=p=>p.matches.some(m=>observed(m.score));
 const chron=(a,b)=>a.day.localeCompare(b.day)||a.logged.localeCompare(b.logged);
-const historyOf=profile=>profile.projects.flatMap(p=>[...(p.history||[]),p].map(version=>({...version,root:p.id,owner:profile.id}))).filter(scored).sort(chron);
+const reviewed=p=>p.status==='Reviewed'||(p.seed===true&&p.status==='Validated');
+const displayStatus=p=>reviewed(p)?'Reviewed':p.status==='In review'?'Self-assessed · awaiting review':p.status==='Revision requested'?'Self-assessed · revision requested':'Self-assessed';
+const supported=(raw,m)=>observed(m?.score)&&Number.isInteger(m.score)&&typeof m.quote==='string'&&m.quote.trim().length>0&&raw.includes(m.quote.trim())&&!attendanceOnly(m.quote)&&!coachingOnly(m.quote);
+function evidenceVersion(version,owner,root){
+ const raw=version.raw||'';
+ const matches=criteria.map((_,i)=>{
+  const m=version.matches?.[i];
+  return supported(raw,m)?m:{score:null,quote:'',reason:'No supported rating.'}
+ });
+ return {...version,matches,owner,root,applied:version.seed?null:version.applied}
+}
+const historyOf=profile=>profile.projects.flatMap(p=>[...(p.history||[]),p].map(version=>evidenceVersion(version,profile.id,p.id))).sort(chron);
 const names=id=>'Learner '+String(id).padStart(2,'0');
 function skillState(rows){
  const latest=criteria.map((_,i)=>rows.findLast(p=>observed(p.matches[i].score)));
@@ -21,11 +32,17 @@ function skillState(rows){
 }
 function summary(profiles,from,to){
  const people=profiles.map(profile=>{
-  const events=historyOf(profile).filter(p=>p.day<=to);
-  const period=events.filter(p=>p.day>=from);
+  const history=historyOf(profile);
+  const log=history.filter(p=>p.day>=from&&p.day<=to);
+  const activity=[...new Map(log.map(p=>[p.root,p])).values()].sort(chron);
+  const events=log.filter(p=>reviewed(p)&&scored(p)),period=events;
   const end=skillState(events);
-  const first=period.length?skillState(events.filter(p=>p.day<=period[0].day)):skillState([]);
-  return {profile,events,period,...end,first}
+  const first=period.length?skillState(events.filter(p=>p.day===period[0].day)):skillState([]);
+  const courses=profile.courses.filter(c=>!c.archived&&c.day&&c.day>=from&&c.day<=to);
+  const checks=workplaceChecks.filter(k=>k.owner===profile.id&&k.day>=from&&k.day<=to&&profile.projects.some(p=>p.seed&&p.id===k.project&&p.day<k.day));
+  const notesByProject=new Map(history.filter(p=>p.coaching).map(p=>[p.root,{owner:p.owner,day:p.coachingDay||p.day,note:p.coaching,project:p.root}]));
+  const notes=[...coachingNotes.filter(k=>k.owner===profile.id&&k.day>=from&&k.day<=to),...[...notesByProject.values()].filter(k=>k.day>=from&&k.day<=to)];
+  return {profile,events,period,...end,first,log,activity,courses,checks,notes}
  });
  const events=people.flatMap(x=>x.period).sort(chron);
  const days=[...new Set(events.map(p=>p.day))];
@@ -36,7 +53,8 @@ function summary(profiles,from,to){
  });
  const covered=people.filter(x=>x.score!=null);
  const paired=covered.filter(x=>x.period.length>=2&&x.period[0].day!==x.period.at(-1).day&&x.first.score!=null);
- return {people,events,days,skills,covered,paired,score:avgOf(covered.map(x=>x.score)),
+ const totals=Object.fromEntries(['courses','activity','notes','checks','log'].map(k=>[k,people.reduce((n,p)=>n+p[k].length,0)]));
+ return {from,to,totals,people,events,days,skills,covered,paired,score:avgOf(covered.map(x=>x.score)),
   improvement:avgOf(paired.map(x=>x.score-x.first.score)),
   projectScore:avgOf(events.map(projectMean)),assessed:people.filter(x=>x.events.length).length,
   active:people.filter(x=>x.period.length).length}
@@ -53,9 +71,9 @@ function trendFor(report,which){
   return {day,score:avgOf(values),n:values.filter(Number.isFinite).length,batch}
  })
 }
-function milestones(profile,goal,until){
+function milestones(profile,goal,until,from='0001-01-01'){
  const index=goal.index;
- const work=profile.projects.map(p=>[...(p.history||[]),p].filter(v=>v.day<=until).sort(chron).at(-1)).filter(Boolean);
+ const work=[...new Map(historyOf(profile).filter(p=>reviewed(p)&&p.day>=from&&p.day<=until).map(p=>[p.root,p])).values()];
  const hits=work.filter(p=>p.matches[index]?.score>=goal.level);
  return {hits,achieved:hits.length>=goal.count,remaining:Math.max(0,goal.count-hits.length)}
 }
@@ -86,15 +104,15 @@ const prompts=[
 const markers=[
  [/(?=.*\b(?:AI|model|automation|LLM)\b)(?=.*\b(?:chose|selected|assigned|default|task|automate|decided|use case|suited|suitable|delegated|opted)\b)/i,/task|use case|decid|decision|goal|chose|chosen/i,/because|suited|suitable|fit|rather than/i,/human|manual|criteria|threshold|limit|success/i,/compared|alternative|stop rule|benchmark/i],
  [/prompt|instruct|asked (the )?(model|AI)|few.shot/i,/summar|extract|classif|draft|identify|asked/i,/format|context|source|table|example|column/i,/refin|revis|changed|constraint|iterat/i,/test|version|case set|benchmark/i],
- [/checked|verif|recalculat|reconcil|discrepanc|AI (summary|reported|claim|output)/i,/error|incorrect|check|verif|recalculat|differ|reconcil/i,/source|original|records?|log|register|independent/i,/recalculat|reconcil|discrepanc|corrected/i,/uncertain|limitation|remain|unresolved|residual/i],
+ [/checked|verif|recalculat|reconcil|discrepanc|(?:accepted|trusted|used without checking) (?:the )?AI (summary|claim|output)/i,/error|incorrect|check|verif|recalculat|differ|reconcil/i,/source|original|records?|log|register|independent/i,/recalculat|reconcil|discrepanc|corrected/i,/uncertain|limitation|remain|unresolved|residual/i],
  [/privacy|sensitive|personal data|redact|anonym|bias|fairness|human review|identifiers|consent/i,/risk|identifiers|privacy|personal|sensitive|bias/i,/redact|remove|anonym|mask|exclude|restrict/i,/review|approval|sign.off|audit/i,/disparit|groups|fairness|mitigat|corrected/i],
  [/workflow|deployed|rolled out|used (it|the)|adopted|rework|time saved|turnaround|processing time|pilot/i,/change|trial|pilot|team|workflow|process/i,/adopted|applied|used|reduced|implemented|deployed|cut|fell/i,/from .+ to |baseline|before|compared|\d+%/i,/again|repeat|monitor|quality|unintended/i]
 ];
 function rateWork(raw){
- const sentences=chunks(raw).filter(s=>!attendanceOnly(s)&&!/\b(?:will|plan to|intend to|hope to|aim to|did not|never|didn.t)\b/i.test(s));
+ const sentences=chunks(raw).filter(s=>!attendanceOnly(s)&&!coachingOnly(s)&&!/\b(?:will|plan to|intend to|hope to|aim to|did not|never|didn.t)\b/i.test(s));
  const aiTask=sentences.some(s=>/\bAI\b|language model|chatbot|copilot|prompt|generative|LLM|machine learning|automated/i.test(s));
  return markers.map((rules,i)=>{
-  const candidates=sentences.filter(s=>rules[0].test(s)&&aiTask).map(s=>{
+  const candidates=sentences.filter(s=>rules[0].test(s)&&aiTask&&(!i||!coachingOnly(s))).map(s=>{
    const quote=s.slice(0,1600);
    let score=1;
    for(const test of rules.slice(1)){if(!test.test(quote))break;score++}
@@ -121,13 +139,13 @@ The team adopted the workflow and reduced rework from 12 to 5 cases per 100, the
 
 // 10 units per point. A level on one of five pillars is two units.
 // Compare integer sums to avoid floating-point errors on the ±0.6 boundary.
-const signalLabels={gain:'Significant gain',loss:'Significant decline',flat:'No net change',small:'Below threshold',short:'Insufficient evidence'};
+const signalLabels={gain:'Sustained gain',loss:'Sustained decline',flat:'No net change',small:'Below threshold',short:'Insufficient evidence'};
 function practical(person,cut=6){
  const latest=new Map();
  for(const p of person.period)latest.set(p.root,p);
  const byDay=new Map();
  for(const p of [...latest.values()].sort(chron)){
-  if(p.comparable===true&&['Validated','Reviewed'].includes(p.status)&&projectMean(p)!=null)byDay.set(p.day,p)
+  if(p.comparable===true&&reviewed(p)&&projectMean(p)!=null)byDay.set(p.day,p)
  }
  const pool=[...byDay.values()];
  const n=pool.length;
@@ -154,10 +172,67 @@ function practical(person,cut=6){
  return {key,cut,n,pool,reason,rows,up,down,base:base.map(v=>v/2),start:sum(base)/10,deltas:steps.map(v=>v/10),shift:sum(steps)/20}
 }
 function courseCheck(person,c){
- const valid=person.events.filter(p=>projectMean(p)!=null);
+ const valid=person.period.filter(p=>projectMean(p)!=null);
  const before=valid.filter(p=>p.day<c.day).at(-1);
  const after=valid.find(p=>p.day>c.day&&p.courseId===c.id&&p.root!==before?.root);
  const get=p=>!p?null:Number.isInteger(c.pillar)?p.matches[c.pillar].score:projectMean(p);
  const a=get(before),b=get(after);
  return {before,after,a,b,change:a!=null&&b!=null?Math.round((b-a)*10)/10:null}
+}
+
+// Separate records with their own observation dates. Neither feedback nor use can award a level.
+const coachingNotes=[{owner:7,day:'2026-11-24',project:'work-7-0',note:'Before you recommend expansion, show the two waiting times, redo the percentage and tell me whether demand changed.',by:'Alex Lee · Team supervisor'}];
+const workplaceChecks=[
+ {owner:7,project:'work-7-6',day:'2026-12-17',source:'Planning meeting minutes · item 3',by:'Dana Lee · Meeting chair',note:'The team used Jamie’s corrected 20% figure and agreed to extend the trial in one team only. The minutes record the decision, not its eventual effect.'},
+ {owner:18,project:'work-18-3',day:'2026-12-09',source:'Migration exception log · entry 12',by:'Sam Goh · Release lead',note:'All four transfer episodes remained separate in the release file after the team used Riley’s exception list.'},
+ {owner:24,project:'work-24-3',day:'2026-12-08',source:'Duty rota · follow-up register',by:'Alex Lee · Duty supervisor',note:'The team assigned the three reminders in Taylor’s handover to named owners.'}
+];
+const coachingOnly=q=>/\b(feedback|advice|coaching|peer review|my coach|my supervisor|my manager|my mentor|my colleague|my reviewer|my peer|advised me|suggested I|told me|asked me to|suggested that I|recommended that I)\b/i.test(q)&&!/\bI (checked|recalculated|reconciled|tested|revised|removed|masked|compared|corrected)\b/i.test(q);
+const logSample='The AI draft said waiting time fell by 30%. I checked the intake log and recalculated the AI estimate from ten days to eight as a 20% reduction.';
+const logQuote=logSample.split('. ')[1];
+function eligiblePair(x){
+ const all=[...new Map(x.period.map(p=>[p.root,p])).values()].sort(chron).filter(p=>reviewed(p)&&p.comparable&&projectMean(p)!=null);
+ const pair=all.filter(p=>p.root==='work-7-0'||p.root==='work-7-6');
+ if(pair.length===2)return pair;
+ if(all.length&&all[0].day!==all.at(-1).day)return [all[0],all.at(-1)];
+ return [];
+}
+function nextStep(r){
+ const weak=r.skills.filter(s=>s.count).sort((a,b)=>a.atTarget/a.count-b.atTarget/b.count||a.avg-b.avg)[0];
+ const i=weak?r.skills.indexOf(weak):-1;
+ const below=r.people.filter(x=>x.scores[i]!=null&&x.scores[i]<4);
+ const missing=r.people.filter(x=>x.score==null);
+ if(missing.length)return {title:'Collect the missing work samples',why:missing.map(x=>x.profile.title).join(', ')+(missing.length===1?' lacks':' lack')+' a full set of reviewed pillars in this period.',check:'Ask for a comparable brief covering the blank pillars. Check coverage again in seven days.'};
+ if(!below.length)return {title:'Test the skills on unfamiliar work',why:'All five learners reached level 4 on every pillar.',check:'Review a different task in two weeks and look for the same standards.'};
+ const recommendations=[
+  ['Practise setting limits on AI decisions','Look for a success criterion and a decision reserved for a person.'],
+  ['Run a short prompt revision exercise','Check the first failed example and the revised instruction.'],
+  ['Pair reviewers to check AI figures against the source','Ask each learner to show the original figures, recalculate the claim and record the correction.'],
+  ['Rehearse a safe handover','Look for redaction and a named person responsible for releasing the work.'],
+  ['Compare the new workflow with an earlier one','Check one before-and-after measure and record any rework.']
+ ];
+ return {title:recommendations[i][0],why:below.length+' of '+weak.count+' reviewed learners '+(below.length===1?'is':'are')+' below level 4 for '+weak.name.toLowerCase()+'.',check:recommendations[i][1]+' Review two comparable projects at least seven days apart, aiming for level 4 on both.',i,below}
+}
+function exportRows(r){
+ const rows=[['Window start SGT','Window end SGT','Unit','Learner ID','Project ID','Date SGT','Status','Mean /5','Matched change (points)',...criteria,'Course ID','Workplace source','Contributors','Eligible roster','Logged UTC']];
+ function add(unit,x,p={},status='',score='',growth='',levels=[],count='',size=''){
+  rows.push([r.from,r.to,unit,x?names(x.profile.id):'',p.root||p.project||'',p.day||'',status,score,growth,...criteria.map((_,i)=>levels[i]??''),p.courseId||'',p.sourceRef||'',count,size,p.logged||''])
+ }
+ add('Reviewed mean',null,{},'',r.score?.toFixed(2)??'','',[],r.covered.length,r.people.length);
+ add('Matched growth',null,{},'','',r.improvement?.toFixed(2)??'',[],r.paired.length,r.people.length);
+ for(const x of r.people){
+  add('Learner',x,{},signalLabels[practical(x).key],x.score?.toFixed(1)??'',r.paired.includes(x)?(x.score-x.first.score).toFixed(1):'',x.scores);
+  for(const c of x.courses)add('Course',x,{courseId:c.id,day:c.day});
+  for(const n of x.notes)add('Coaching',x,n);
+  for(const p of x.activity)add('Work logged',x,p,displayStatus(p));
+  for(const p of x.period)add('Review',x,p,'Reviewed',projectMean(p)?.toFixed(1)??'','',p.matches.map(m=>m.score));
+  for(const k of x.checks)add('Workplace check',x,{...k,sourceRef:k.source});
+ }
+ return rows
+}
+const toCSV=r=>exportRows(r).map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+
+function quickRatings(raw,quote){
+ const valid=!!quote.trim()&&raw.includes(quote)&&!attendanceOnly(quote)&&!coachingOnly(quote);
+ return rateWork(valid?quote:'').map(m=>m.score?{...m,quote}:m)
 }
