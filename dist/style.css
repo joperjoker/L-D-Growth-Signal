@@ -267,3 +267,24 @@ blockquote{font-size:1.05rem}.samples article{padding:12px}.samples p,.validatio
 #anchors th{width:35%}
 #tables th+th,#tables td{text-align:right}
 }
+
+/* Standalone writing study */
+body:not(.workspace) :is(.filter button,.switch button,.plain,.tablebtn,.source,#menu,.refs,dialog button){min-height:44px}
+body:not(.workspace) .plain{display:inline-flex;align-items:center}
+body:not(.workspace) :is(#menu,dialog button){min-width:44px}
+body:not(.workspace) :is(button,a):focus-visible{scroll-margin-top:calc(var(--top) + 10px)}
+body:not(.workspace):has(dialog[open]){overflow:hidden}
+@media screen and (max-width:440px){
+ body:not(.workspace) .bar{gap:4px;width:94%}
+ body:not(.workspace) .bar .brand{font-size:1rem;gap:4px}
+ body:not(.workspace) .intro .actions{flex-wrap:wrap;gap:6px 14px}
+ body:not(.workspace) .switch{width:100%}
+ body:not(.workspace) .switch button{flex:1;min-width:0;line-height:1.25;font-size:.89rem}
+ body:not(.workspace) .filter button{font-size:.89rem}
+ body:not(.workspace) .art{width:110%;margin-inline:-5%}
+ body:not(.workspace) .refs{padding-inline:7px}
+ body:not(.workspace) .hero h1{font-size:clamp(2.3rem,11.3vw,3.1rem)}
+}
+@media screen and (max-height:520px){
+ body:not(.workspace) nav.open{overflow:auto;max-height:calc(100dvh - var(--top))}
+}

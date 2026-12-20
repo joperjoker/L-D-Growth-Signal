@@ -20,17 +20,18 @@ function migrate(old){
  }
  return s
 }
-let storageOK=true,state;
+let storageOK=true,state,readFailed=false;
 try{
  const stored=localStorage.getItem(storageKey),previous=localStorage.getItem('growthsignal.v2');
  state=stored?upgradeDemo(JSON.parse(stored)):previous?migrate(JSON.parse(previous)):fresh()
-}catch{state=fresh();storageOK=false}
+}catch{state=fresh();storageOK=false;readFailed=true}
 let course,projects,route,systemMode,toastTimer,dimension=-1,report;
 let range='all',from='',to='',customFrom='',customTo='';
 function toast(message){
  clearTimeout(toastTimer);$('toast').textContent=message;toastTimer=setTimeout(()=>$('toast').textContent='',4500);
 }
 function save(){
+ if(readFailed){toast('Existing browser records could not be opened. Changes stay in this tab to protect those records.');return}
  try{localStorage.setItem(storageKey,JSON.stringify(state));storageOK=true}
  catch{storageOK=false;toast('Browser storage is full or unavailable. These changes last only in this tab.')}
 }
@@ -50,12 +51,11 @@ function headline(title,actions=''){
  return `<div class="row headline"><div><h1>${title}</h1><p>${systemMode?'System · Five synthetic learners':`${button(course.title,'bio:'+course.id,'who','person')} · ${profileBio(course).role} · ${tenure(course)}`}</p></div><div class="actions">${actions}</div></div>${storageOK?'':'<p class="warn">Browser storage unavailable. Changes last only in this tab.</p>'}`
 }
 function calendar(){
- return `<div class="range"><div class="switch" role="group" aria-label="Date range">${[['all','All time'],['30','30 days'],['14','14 days'],['custom','Custom']].map(([v,t])=>`<button data-action="range:${v}" aria-pressed="${range===v}">${t}</button>`).join('')}</div><span>${displayDay(from)} – ${displayDay(to)}</span></div>`
+ return `<div class="range"><div class="switch" role="group" aria-label="Date range">${[['all','All time'],['30','30 days'],['14','14 days'],['custom','Custom']].map(([v,t])=>`<button data-action="range:${v}" aria-pressed="${range===v}">${t}</button>`).join('')}</div><span>${range==='14'||range==='30'?'Reporting window · ':''}${displayDay(from)} – ${displayDay(to)}</span></div>`
 }
 function dates(){
- const earliest=state.profiles.flatMap(c=>[...historyOf(c),...c.courses].map(p=>p.day).filter(Boolean)).sort()[0]||dateKey();
- to=range==='custom'?customTo:dateKey();
- from=range==='custom'?customFrom:range==='all'?earliest:offsetDay(to,1-Number(range));
+ const span=periodBounds(state.profiles,range,customFrom,customTo);
+ from=span.from;to=span.to;
 }
 function renderArt(){
  const c=$('landscape');if(!c)return;
@@ -80,20 +80,27 @@ function graphBox(){
  <div class="chartTools"><label class="selectWrap"><span class="sr">Choose a measure</span><select id="criterion">${[-1,0,1,2,3,4,-2].map((k,i)=>`<option value="${k}" ${k===dimension?'selected':''}>${measureNames[i]}</option>`).join('')}</select></label><span id="change"></span></div>
  <div id="progressChart"></div><div id="chartNote" class="note"></div></article>`
 }
-const chartWatch=new ResizeObserver(()=>renderPlot());
+let plotWidth=0;
+const chartWatch=new ResizeObserver(entries=>{
+ if(entries[0].target.clientWidth!==plotWidth)renderPlot()
+});
 function renderPlot(){
  const el=$('progressChart');if(!el)return;
  const series=trendFor(report,dimension);
  const w=el.clientWidth,h=w<420?214:228,L=32,R=w-32;
- if(w<80)return;
+ if(w<80)return;plotWidth=w;
  const lectures=systemMode?[]:course.courses.filter(c=>!c.archived&&c.day&&(c.day>=from&&c.day<=to));
  const days=unique([...series.map(s=>s.day),...lectures.map(c=>c.day)]).sort();
  const x=day=>days.length===1?(L+R)/2:L+(R-L)*(Date.parse(day)-Date.parse(days[0]))/(Date.parse(days.at(-1))-Date.parse(days[0]));
  const y=a=>16+(5-a)*(h-54)/4;
  const nums=series.filter(d=>d.score!=null);
- $('change').textContent=nums.length>1?signed(nums.at(-1).score-nums[0].score,2)+' across dates':'';
- $('chartNote').innerHTML=`${dimension===-2?'Each complete assessment counts once. Select a date to inspect the projects.':systemMode? (nums.length?'Contributors at start and end · '+nums[0].n+' and '+nums.at(-1).n+'. ':'')+'Select a point to inspect assessments.':'Select a point to inspect that day’s assessments.'}`;
- if(!series.length){el.innerHTML='<div class="noData">No project assessments in this date range.</div>';$('chartNote').textContent='Choose a wider period or log a project.';return}
+ $('change').textContent=nums.length>1?signed(nums.at(-1).score-nums[0].score,2)+(systemMode?' change in mean':' across dates'):'';
+ $('chartNote').innerHTML=`${dimension===-2?'Each complete assessment counts once. Select a date to inspect the projects.':systemMode? (nums.length?'First and last dates include '+nums[0].n+' and '+nums.at(-1).n+' learners respectively. The group can change. Matched growth compares the same learners. ':'')+'Select a point to inspect assessments.':'Select a point to inspect that day’s assessments.'}`;
+ if(!nums.length){
+  el.innerHTML=`<div class="noData">${series.length?'No reviewed score for this measure.':'No reviewed work in this date range.'}</div>`;
+  $('chartNote').textContent=series.length?'Choose another measure or check the missing pillars.':'Choose a wider period or review more work.';
+  return
+ }
  let svg=`<defs><linearGradient id="blueShade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2454ff" stop-opacity=".19"/><stop offset="100%" stop-color="#2454ff" stop-opacity=".01"/></linearGradient></defs>`;
  for(let a=1;a<=5;a++)svg+=`<text x="5" y="${y(a)+4}">${a}</text><path d="M${L} ${y(a)} H${R}" stroke="#d6deeb" stroke-dasharray="3 4"/>`;
  const parts=[];
@@ -111,17 +118,23 @@ function renderPlot(){
   const rad=Math.min(6,Math.max(2,(R-L)/series.length/6));
   if(v!==null)svg+=`<circle cx="${xx}" cy="${y(v)}" r="${rad}" stroke-width="2.5" stroke="#204dea" fill="${i===series.length-1?'#204dea':'white'}"/>`;
   const l=i?Math.min(18,(xx-x(series[i-1].day))/2):18,r=i===series.length-1?18:Math.min(18,(x(series[i+1].day)-xx)/2);
-  svg+=`<g class="point" tabindex="0" role="button" aria-label="${displayDay(day)}, ${value(v,2)}, ${batch.length} assessment${batch.length===1?'':'s'}"><rect x="${xx-l}" y="0" width="${l+r}" height="${h}" fill="transparent"/><path d="M${xx} 8V${y(1)}" stroke="#204dea" opacity="0" stroke-dasharray="3 2"/></g>`
+  svg+=`<g class="point" tabindex="${i===0?0:-1}" role="button" aria-label="${displayDay(day)}, ${value(v,2)}, ${batch.length} assessment${batch.length===1?'':'s'}"><rect x="${xx-l}" y="0" width="${l+r}" height="${h}" fill="transparent"/><path d="M${xx} 8V${y(1)}" stroke="#204dea" opacity="0" stroke-dasharray="3 2"/></g>`
  });
- el.innerHTML=`<div class="plot"><svg role="group" aria-label="${labelMetric()} by assessment date" viewBox="0 0 ${w} ${h}">${svg}</svg><div class="tooltip" hidden></div></div>`;
+ el.innerHTML=`<div class="plot"><svg role="group" aria-label="${labelMetric()} by assessment date. Use left and right arrow keys to move, then Enter for details." viewBox="0 0 ${w} ${h}">${svg}</svg><div class="tooltip" hidden></div></div>`;
  if(lectures.length)$('chartNote').innerHTML+=`<div class="pinsList">${lectures.map(c=>button('◆ '+displayDay(c.day,false)+' · '+c.title,'detail:'+c.id,'eventLink')).join('')}</div>`;
  const tip=el.querySelector('.tooltip');
+ const points=Array.from(el.querySelectorAll('.point'));
  all('.point').forEach((g,i)=>{
   const s=series[i];
   g.onmouseenter=g.onfocus=()=>{tip.textContent=displayDay(s.day)+' · '+value(s.score,2)+' / 5 · n = '+s.n;tip.hidden=false;tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,x(s.day)-45))+'px'};
   g.onblur=g.onmouseleave=()=>tip.hidden=true;
   g.onclick=()=>dayView(s.day);
-  g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();g.onclick()}if(e.key==='Escape')tip.hidden=true};
+  g.onkeydown=e=>{
+   const target={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:points.length-1}[e.key];
+   if(target!=null){e.preventDefault();const next=points[target];if(next){g.tabIndex=-1;next.tabIndex=0;next.focus()}}
+   if(['Enter',' '].includes(e.key)){e.preventDefault();g.onclick()}
+   if(e.key==='Escape')tip.hidden=true
+  };
  });
 }
 function skills(){
@@ -134,13 +147,13 @@ function skills(){
 function projectRows(pairs,review=false){
  return pairs.map(([c,p])=>{
   const avg=projectMean(p),total=p.matches.filter(m=>m.score!=null).length;
-  return `<button class="projectRow" data-action="${review?'review:'+p.id:p.root&&projects.find(item=>item.id===p.root)?.logged!==p.logged?evidenceAction(p):'project:'+p.id}"><span class="paper">${icon('doc',22)}</span><span><b>${esc(p.title)}</b><small>${esc(review?c.title+' · ':'')}${displayDay(p.day)}${p.applied?' · Self-reported use':''}${p.history?.length?' · '+(p.history.length+1)+' versions':''}</small></span><span class="status">${displayStatus(p)}</span><span class="num">${reviewed(p)?value(avg):'—'}<small>${total}/5 pillars</small></span></button>`
+  return `<button class="projectRow" data-action="${review?'review:'+p.id:p.root&&projects.find(item=>item.id===p.root)?.logged!==p.logged?evidenceAction(p):'project:'+p.id}"><span class="paper">${icon('doc',22)}</span><span><b>${esc(p.title)}</b><small>${esc(review?c.title+' · ':'')}${displayDay(p.day)}${p.applied?' · Self-reported use':''}${p.history?.length?' · '+(p.history.length+1)+' versions':''}</small></span><span class="status ${reviewed(p)?'reviewed':'provisional'}">${displayStatus(p)}</span><span class="num">${reviewed(p)?value(avg):'—'}<small>${total}/5 pillars</small></span></button>`
  }).join('')
 }
 const periodProjects=()=>report.people[0].activity;
 function logPanel(short){
  const ordered=periodProjects().slice().reverse();
- return `<article class="panel section"><div class="row"><h3>${short?'Recent projects':'Projects'} · ${ordered.length}</h3>${short?'<a class="linkBtn" href="#projects">View project log</a>':button('Download CSV','csv','tablebtn')}</div>
+ return `<article class="panel section"><div class="row"><h3>${short&&ordered.length>3?'Recent projects · 3 of '+ordered.length:'Projects · '+ordered.length}</h3>${short?'<a class="linkBtn" href="#projects">View project log</a>':button('Download CSV','csv','tablebtn')}</div>
  ${projectRows((short?ordered.slice(0,3):ordered).map(p=>[course,p]))||'<p class="note">No projects in this period.</p>'}</article>`;
 }
 function coaching(){
@@ -154,8 +167,11 @@ function coaching(){
  </div>${button(achieved?'Set next goal':'Edit goal','goal','outline')}</article>`
 }
 function courseList(){
+ const undated=course.courses.filter(c=>!c.archived&&!c.day);
  const training=report.people[0].courses.sort((a,b)=>(b.day||'').localeCompare(a.day||''));
  return `<article class="panel section"><div class="row"><h3>Course history</h3>${button('Add course','newCourse','tablebtn','plus')}</div><p class="muted">Courses mark learning opportunities on the timeline. Only reviewed work changes scores.</p>
+ ${training.length?'':'<p class="note">No courses in this period.</p>'}
+ ${undated.length?`<details><summary>Undated courses · ${undated.length}</summary><p class="note">Kept from earlier records. Excluded from date totals.</p>${undated.map(c=>button(c.title,'detail:'+c.id,'courseItem')).join('')}</details>`:''}
  ${training.map(c=>`<button class="courseItem" data-action="detail:${c.id}"><span class="paper">${icon('book')}</span><span><b>${esc(c.title)}</b><small>${displayDay(c.day)} · ${periodProjects().filter(p=>p.courseId===c.id).length} linked project${periodProjects().filter(p=>p.courseId===c.id).length===1?'':'s'}</small></span><span class="linkBtn">Details</span></button>`).join('')}</article>`
 }
 function learnerDashboard(){
@@ -170,8 +186,8 @@ function practiceBlock(){
  return `<article class="panel section"><h3>Self-reported practice</h3><p class="muted">Self-reports do not count as independent evidence.</p>${table(['Project','Practice quality','Reported use'],periodProjects().map(p=>[esc(p.title),p.quality||'—',p.applied?'Reported':'—']),'Practice indicators')}</article>`
 }
 function roster(){
- return `<article class="panel section"><div class="row"><h3>Workforce by AI pillar</h3>${button('Download CSV','csv','tablebtn','table')}</div><p class="muted">Latest reviewed evidence within this period. Select a name for the development plan or a score for its source. Growth compares the first and last reviewed dates in the selected period.</p><div class="wide"><table class="matrix"><thead><tr><th scope="col">Learner</th>${criteria.map(s=>`<th scope="col">${s}</th>`).join('')}<th scope="col">Mean</th><th scope="col">Growth</th><th scope="col">Last assessed</th></tr></thead><tbody>
- ${report.people.map(x=>`<tr><th scope="row"><button class="who" data-action="bio:${x.profile.id}">${esc(x.profile.title)}</button><small>${profileBio(x.profile).role} · ${profileBio(x.profile).years} yr</small></th>${x.scores.map((v,i)=>`<td>${v?`<button class="level l${v}" data-action="history:${x.profile.id}:${i}" aria-label="${x.profile.title}, ${criteria[i]}, level ${v}">${v}</button>`:'—'}</td>`).join('')}<td><b>${value(x.score)}</b></td><td>${report.paired.includes(x)?delta(x.score,x.first.score):'—'}</td><td>${x.events.length?displayDay(x.events.at(-1).day):'—'}</td></tr>`).join('')}
+ return `<article class="panel section"><div class="row"><h3>Workforce by AI pillar</h3>${button('Download CSV','csv','tablebtn','table')}</div><p class="muted">Latest reviewed evidence within this period. Select a name for the development plan or a score for its source. Growth compares the first and last reviewed dates in the selected period.</p><div class="wide"><table class="matrix" aria-label="Latest reviewed levels for each learner"><thead><tr><th scope="col">Learner</th>${criteria.map(s=>`<th scope="col">${s}</th>`).join('')}<th scope="col">Mean</th><th scope="col">Growth</th><th scope="col">Last assessed</th></tr></thead><tbody>
+ ${report.people.map(x=>`<tr><th scope="row"><button class="who" data-action="bio:${x.profile.id}">${esc(x.profile.title)}</button><small>${profileBio(x.profile).role} · ${profileBio(x.profile).years} yr</small></th>${x.scores.map((v,i)=>`<td data-field="${criteria[i]}">${v?`<button class="level l${v}" data-action="history:${x.profile.id}:${i}" aria-label="${x.profile.title}, ${criteria[i]}, level ${v}">${v}</button>`:'—'}</td>`).join('')}<td data-field="Mean"><b>${value(x.score)}</b></td><td data-field="Growth">${report.paired.includes(x)?delta(x.score,x.first.score):'—'}</td><td data-field="Last assessed">${x.events.length?displayDay(x.events.at(-1).day):'—'}</td></tr>`).join('')}
  </tbody></table></div><p class="note">The academy target is level 4 or above in every pillar. Missing evidence stays blank. A high mean alone cannot meet the target.</p></article>`
 }
 function academyInsight(){
@@ -184,7 +200,7 @@ function manager(){
  $('heading').innerHTML=headline(reviews?'Project reviews':'What should we do next, and why?',reviews?button('Back to System','system'):button('Review queue · All dates ('+queue.length+')','reviews'));
  $('page').innerHTML=reviews?`<article class="panel"><h3>Awaiting review · ${queue.length}</h3><p class="muted">Reviewer identities are simulated. Check each exact passage before confirming a rating. A review adds a dated assessment to the correct learner’s history.</p>${queue.length?projectRows(queue,true):'<div class="empty"><p>No pending reviews. Submit a project from the learner view to try the review process.</p><a class="outline" href="#learner">Open learner view</a></div>'}</article>
  <article class="panel section"><h3>Other local projects</h3>${local.length?projectRows(local,true):'<p class="muted">New projects will appear here.</p>'}</article>`:
- calendar()+callToAction()+periodSummary()+`<div class="columns learnerGrid">${graphBox()}${skills()}</div>`+signalTeam()+roster()+academyInsight()+`<article class="panel section"><h3>Interventions and follow-up</h3><p class="muted">Each course shows its target pillar on the last complete project before training and the first different, explicitly linked complete project afterwards. Both projects must fall within the selected period. Courses without a target use the project mean. Open a date to inspect the work. Differences cannot establish a course effect.</p>${interventions()}</article>`
+ calendar()+callToAction()+periodSummary()+`<div class="columns learnerGrid">${graphBox()}${skills()}</div>`+signalTeam()+roster()+academyInsight()+`<details class="panel section courseFollow"><summary>Courses and follow-up · ${report.totals.courses}</summary><p class="muted">Each course shows its target pillar on the last complete project before training and the first different, explicitly linked complete project afterwards. Both projects must fall within the selected period. Courses without a target use the project mean. Open a date to inspect the work. Differences cannot establish a course effect.</p>${interventions()}</details>`
 }
 function render(){
  applyPrefs();
@@ -218,11 +234,11 @@ function progressTable(){
 }
 function csv(){
  const content=toCSV(report);
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'text/csv'}));a.download='academy-assessments.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'text/csv'}));a.download=(systemMode?'academy':'learner-'+course.id)+'-'+from+'-to-'+to+'.csv';document.body.append(a);a.click();a.remove();toast('CSV prepared for '+timeLabel()+'.');setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 function dayView(day){
  const selected=report.events.filter(p=>!day||p.day===day);
- modal(day?displayDay(day):'Dated assessments',`<p>${countText(selected.length,'assessment')}. A dash indicates a partial project. The organisation trend uses the last available evidence for each pillar as of that date.</p>`+selected.slice().reverse().map(p=>`<button class="courseItem" data-action="record:${p.owner}:${Date.parse(p.logged)}:${p.root}"><span><b>${namesFor(p.owner)} · ${esc(p.title)}</b><small>${displayDay(p.day)} · ${esc(p.method)}</small></span><b>${value(projectMean(p))}</b></button>`).join(''))
+ modal(day?displayDay(day):'Dated assessments',`<p>${countText(selected.length,'assessment')}. A dash indicates a partial project. The competency trend uses each pillar’s latest supported rating within the period up to that date.</p>`+selected.slice().reverse().map(p=>`<button class="courseItem" data-action="record:${p.owner}:${Date.parse(p.logged)}:${p.root}"><span><b>${namesFor(p.owner)} · ${esc(p.title)}</b><small>${displayDay(p.day)} · ${esc(p.method)}</small></span><b>${value(projectMean(p))}</b></button>`).join(''))
 }
 const namesFor=id=>state.profiles.find(c=>c.id===Number(id)).title;
 function recordView(p){

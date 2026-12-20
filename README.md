@@ -22,6 +22,14 @@ Open [the workspace](http://localhost:8080) in a modern browser. The site runs w
 3. In **System**, inspect the recommendation and next check. Incomplete coverage takes priority. Otherwise the lowest share at level 4 guides the choice, with the lowest mean breaking ties. Change the date window, inspect the source records and download the filtered CSV.
 4. Use **Log work evidence** to try a synthetic excerpt. Course links, coaching and ratings are optional. Submit the self-assessment, open the simulated review queue in System and confirm a supported score or request a revision. The queue covers all dates. Existing browser data remains local.
 
+## Navigation and reports
+
+The 14- and 30-day presets end at the demo reporting date of 20 December 2026 or the latest dated academy entry, whichever is later. Custom dates are inclusive in Singapore time. Growth, Portfolio and System use the same period. The review queue always shows outstanding requests across dates.
+
+The workforce table becomes a set of labelled learner cards on narrower screens. Select a score to inspect its source. Tab into a trend once, then use the left and right arrows, Home or End to move between dates. Enter opens that day’s reviews. Data table offers the same values as text.
+
+With local wording rules, the full-sample shortcut can use up to 2,000 characters. Choose a shorter exact passage for longer samples. File import replaces untouched demo examples and retains custom work. Repeated text in any saved version of the same learner’s work is detected even if spacing changes.
+
 ## Scoring
 
 The illustrative rubric gives equal weight to AI task selection, prompting and context, output verification, responsible AI use and workflow impact. Level 4 in each pillar is a demonstration target. It is a design choice for this demo.

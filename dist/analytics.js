@@ -236,3 +236,28 @@ function quickRatings(raw,quote){
  const valid=!!quote.trim()&&raw.includes(quote)&&!attendanceOnly(quote)&&!coachingOnly(quote);
  return rateWork(valid?quote:'').map(m=>m.score?{...m,quote}:m)
 }
+
+// A fixed reporting cut-off keeps the demonstration stable as calendar time passes.
+// Use one academy-wide window, including learner views with no recent work.
+function periodBounds(profiles,range,customFrom,customTo,today=dateKey()){
+ if(range==='custom')return {from:customFrom,to:customTo};
+ const dates=profiles.flatMap(c=>[...c.projects.flatMap(p=>[p,...(p.history||[])]),...c.courses.filter(k=>!k.archived)]).map(p=>p.day).filter(d=>d&&d<=today).sort();
+ const cutoff=today<'2026-12-20'?today:'2026-12-20';
+ const to=dates.at(-1)>cutoff?dates.at(-1):cutoff;
+ return {from:range==='all'?dates[0]||to:offsetDay(to,1-Number(range)),to}
+}
+function evidenceProblem(raw,quote){
+ if(!quote.trim())return 'Add a passage that shows what you did.';
+ if(!raw.includes(quote))return 'This excerpt does not match the work sample. Copy the exact words or use the full sample.';
+ if(!quickRatings(raw,quote).some(m=>m.score))return 'Include an action you took with AI. Attendance and feedback alone earn no points.';
+ return ''
+}
+const isDuplicate=(projects,raw,exclude)=>projects.some(p=>p.id!==exclude&&[p,...(p.history||[])].some(v=>clean(v.raw).replace(/\s+/g,' ')===clean(raw).replace(/\s+/g,' ')));
+
+// Example content is a starting point only. A file must not inherit example evidence.
+const workExamples=[{title:'Intake log check',raw:logSample,quote:logQuote},{title:'Volume check',raw:'I checked the AI forecast against the source records and corrected the increase from 15% to 10% after removing duplicate entries.',quote:'I checked the AI forecast against the source records and corrected the increase from 15% to 10% after removing duplicate entries.'},...([aiExample,aiFollowup].map((raw,i)=>({title:i?'AI triage follow-up':'AI-assisted options review',raw,quote:raw.split('\n')[3]})))];
+function fileStartingPoint(data){
+ const sample=data.b?{raw:sampleCourse,title:'Reviewing AI-assisted decisions'}:workExamples.find(e=>e.raw===data.raw);
+ if(sample&&data.raw===sample.raw&&!data.files)return {raw:'',title:data.title===sample.title?'':data.title};
+ return {raw:data.raw,title:data.title}
+}

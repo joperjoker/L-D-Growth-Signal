@@ -264,3 +264,39 @@ for(const q of ['My manager suggested checking the AI output.','AI summary','I a
 }
 console.log('Passed print privacy, partial reviews, independent checks, dated coaching and CSV exclusions.');
 `);
+
+eval(['engine','analytics','academy'].map(name=>fs.readFileSync('dist/'+name+'.js','utf8')).join('\n')+`
+const people=academy.map(makeProfile);
+const period=range=>periodBounds(people,range,'','','2027-04-01');
+assert.deepEqual(period('14'),{from:'2026-12-07',to:'2026-12-20'});
+assert.deepEqual(period('30'),{from:'2026-11-21',to:'2026-12-20'});
+assert.deepEqual(period('all'),{from:'2026-11-02',to:'2026-12-20'});
+assert.deepEqual(periodBounds(people,'custom','2026-11-08','2026-11-09'),{from:'2026-11-08',to:'2026-11-09'});
+const recent=summary(people,period('14').from,period('14').to);
+assert.equal(recent.paired.length,1);
+assert.equal(recent.improvement.toFixed(2),'0.20');
+assert.equal(recent.score.toFixed(2),'3.48');
+assert.equal(recent.events.length,6);
+people[2].courses.push({day:'2027-01-03'});
+assert.deepEqual(period('14'),{from:'2026-12-21',to:'2027-01-03'});
+const courseOnly=summary(people,period('14').from,period('14').to);
+assert.equal(courseOnly.score,null);
+assert.equal(courseOnly.improvement,null);
+assert.equal(courseOnly.totals.courses,1);
+assert.equal(courseOnly.totals.checks,0);
+for(const sample of workExamples){
+ assert.equal(evidenceProblem(sample.raw,sample.quote),'');
+ assert.deepEqual(fileStartingPoint(sample),{raw:'',title:''});
+ assert.equal(fileStartingPoint({...sample,title:'My work'}).title,'My work');
+}
+assert.equal(fileStartingPoint({b:true,raw:sampleCourse}).raw,'');
+assert.equal(fileStartingPoint({raw:'My own text',title:'Local'}).raw,'My own text');
+assert.equal(fileStartingPoint({...workExamples[0],files:'source.txt'}).raw,logSample);
+const items=[{id:'a',raw:logSample,history:[{raw:'Earlier draft'}]}];
+assert(isDuplicate(items,logSample.replace(' ','   ')));
+assert(isDuplicate(items,' Earlier  draft '));
+assert(!isDuplicate(items,'New work'));
+assert(evidenceProblem(logSample,'Another line').includes('does not match'));
+assert(evidenceProblem('I attended an AI workshop.','I attended an AI workshop.').includes('action'));
+console.log('Passed reporting windows, course-only dates, file prefill, sample extraction and duplicate handling.');
+`);
