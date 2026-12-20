@@ -30,8 +30,17 @@
 .numbers>div:first-child{padding:0;border:0}
 .numbers strong{display:block;font-size:2rem;letter-spacing:-.045em;line-height:1.25;margin:3px 0}
 .numbers strong small{font-weight:400;letter-spacing:0}
-.counts{display:flex;flex-wrap:wrap;gap:10px 24px;border-top:1px solid var(--line);padding-top:16px;align-items:center;font-size:.94rem}
-.counts b{font-size:1.1rem}
+.activitySummary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;border-top:1px solid var(--line);padding-top:14px;margin-bottom:6px}
+.activitySummary ul{list-style:none;display:flex;flex-wrap:wrap;gap:10px 24px;padding:0;margin:0;font-size:1rem;line-height:1.45}
+.activitySummary li{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px;color:var(--text)}
+.activitySummary strong{font-variant-numeric:tabular-nums;color:var(--ink)}
+@media (max-width:1050px){
+ .activitySummary ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+}
+@media (max-width:720px){
+ .activitySummary ul{grid-template-columns:minmax(0,1fr);gap:9px}
+ .activitySummary li{grid-template-columns:minmax(2ch,max-content) minmax(0,1fr)}
+}
 .decision .pair{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:32px;margin-top:20px}
 .decision h3{font-size:1.02rem}
 .decision .linkBtn{margin:0 12px 5px 0}
@@ -71,8 +80,6 @@ main :focus{scroll-margin-top:calc(var(--top) + 10px)}
  .numbers>div{border:0;padding:0;font-size:.93rem}
  .numbers>div:last-child{grid-column:1/-1}
  .numbers strong{font-size:1.62rem}
- .counts{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left}
- .counts button{text-align:left}
  .arcNote{padding:15px}
  .arc blockquote{font-size:1.125rem}
  .sheet .samples article{padding:14px}
@@ -179,7 +186,7 @@ summary{padding-block:9px}
  .decision .pair{margin-top:14px}
  .peopleLinks .linkBtn{min-height:44px}
  .sheet .samples article{padding:14px}
- .numbers>div,.counts>span,.signalStats>div,.field input,.status,.courseItem,.projectRow{min-width:0;overflow-wrap:anywhere}
+ .numbers>div,.signalStats>div,.field input,.status,.courseItem,.projectRow{min-width:0;overflow-wrap:anywhere}
  .projectRow{grid-template-columns:32px minmax(0,1fr) 62px}
  #editor{width:100%;max-width:100%;max-height:96dvh;border-radius:16px}
  #editor .modalTop{padding:10px 14px}
@@ -204,7 +211,6 @@ summary{padding-block:9px}
  .workspace .range .switch button{font-size:.835rem}
  .panel{padding:14px}
  .numbers strong{font-size:1.48rem}
- .rollup .counts{font-size:.88rem}
  .large .demo{font-size:.68rem}
  .large .bar .brand{font-size:.83rem}
  .large .bar .brand img{display:none}

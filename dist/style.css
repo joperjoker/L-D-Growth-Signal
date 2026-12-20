@@ -166,10 +166,10 @@ blockquote{font-size:1.32rem;line-height:1.43;letter-spacing:-.022em;margin:18px
 .participation h3{margin:12px 0}
 .participation .source{margin-top:16px}
 .people{display:grid;grid-template-columns:repeat(25,1fr);gap:5px;margin:22px 0 10px}
-.people span,.counts span{border-radius:3px;background:var(--blue);aspect-ratio:1}
-.people span:nth-child(n+41),.counts tr+tr span{border:1px solid #7584a1;background:#f0f3fa}
-.counts span{display:inline-block;width:12px;margin-right:9px}
-.counts td{text-align:right}
+.people span,.participation table.counts span{border-radius:3px;background:var(--blue);aspect-ratio:1}
+.people span:nth-child(n+41),.participation table.counts tr+tr span{border:1px solid #7584a1;background:#f0f3fa}
+.participation table.counts span{display:inline-block;width:12px;margin-right:9px}
+.participation table.counts td{text-align:right}
 #limits p{font-size:1.085rem}
 footer{padding-block:36px}
 footer p{max-width:66ch;font-size:.875rem}

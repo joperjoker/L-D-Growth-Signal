@@ -30,6 +30,17 @@ function arcStory(x){
  <a href="#portfolio" class="primary">See the work in Portfolio</a></article>`
 }
 const countText=(n,label)=>n+' '+label+(n===1?'':'s');
+function activityItems(t){
+ const items=[
+  [t.courses,'course'],
+  [t.notes,'coaching note'],
+  [t.activity,'distinct project',' logged'],
+  [t.checks,'independent workplace check']
+ ];
+ return items.map(([n,label,suffix=''])=>
+  `<li><strong>${n}</strong> ${label}${n===1?'':'s'}${suffix}</li>`
+ ).join('');
+}
 function periodSummary(){
  const t=report.totals,n=report.people.length;
  const current=systemMode?'Academy score':'Reviewed score';
@@ -38,7 +49,12 @@ function periodSummary(){
  <div>${current}<strong>${value(report.score,systemMode?2:1)} <small>/ 5</small></strong><small>${systemMode?report.covered.length+' of '+n+' learners · All pillars':report.skills.filter(s=>s.count).length+' of 5 pillars reviewed'}</small></div>
  <div>${systemMode?'Matched growth':'First to last'}<strong>${signed(report.improvement,systemMode?2:1)} <small>points</small></strong><small>${systemMode?report.paired.length+' of '+n+' learners · Two complete dates':report.paired.length?displayDay(report.events[0].day,false)+' – '+displayDay(report.events.at(-1).day,false):'Needs two complete dates'}</small></div>
  <div>Reviewed assessments<strong>${report.events.length}</strong><small>${systemMode?report.active+' of '+n+' with reviewed work':countText(report.days.length,'review date')}</small></div></div>
- <div class="counts"><span>${countText(t.courses,'course')}</span><span>${countText(t.notes,'coaching note')}</span><span>${countText(t.activity,'distinct project')} logged</span><span>${countText(t.checks,'independent workplace check')}</span>${button('Inspect records','receipts','linkBtn')}</div>
+ <div class="activitySummary">
+ <ul aria-label="Activity and workplace evidence">
+ ${activityItems(t)}
+ </ul>
+ ${button('Inspect records','receipts','linkBtn')}
+ </div>
  <p class="note">Only reviewed evidence affects scores. A dash means missing evidence. Workplace checks use a separate dated record.</p></section>`
 }
 function receipts(){

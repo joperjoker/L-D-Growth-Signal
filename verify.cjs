@@ -300,3 +300,26 @@ assert(evidenceProblem(logSample,'Another line').includes('does not match'));
 assert(evidenceProblem('I attended an AI workshop.','I attended an AI workshop.').includes('action'));
 console.log('Passed reporting windows, course-only dates, file prefill, sample extraction and duplicate handling.');
 `);
+
+// A shared class previously forced the academy's four text labels into 12px legend squares.
+eval(['engine','analytics','academy','story'].map(name=>fs.readFileSync('dist/'+name+'.js','utf8')).join('\n')+`
+const from='2026-11-02',to='2026-12-20',people=academy.map(makeProfile);
+const value=String,signed=String,button=()=>'';
+let systemMode=false,report=summary([people[0]],from,to);
+function checkSummary(labels){
+ const html=periodSummary();
+ assert(!html.includes('class="counts"'));
+ assert(html.includes('class="activitySummary"'));
+ const items=html.split('<li>').slice(1).map(s=>s.split('</li>')[0].replaceAll('<strong>','').replaceAll('</strong>',''));
+ assert.deepEqual(items,labels);
+}
+checkSummary(['3 courses','1 coaching note','7 distinct projects logged','1 independent workplace check']);
+systemMode=true;report=summary(people,from,to);
+checkSummary(['15 courses','1 coaching note','27 distinct projects logged','3 independent workplace checks']);
+report=summary(people,to,to);
+checkSummary(['0 courses','0 coaching notes','0 distinct projects logged','0 independent workplace checks']);
+`);
+const legendRules=fs.readFileSync('dist/style.css','utf8').split('\n').filter(line=>line.includes('.counts '));
+assert(legendRules.length>0&&legendRules.every(line=>line.includes('.participation table.counts ')));
+assert(!fs.readFileSync('dist/story.css','utf8').includes('.counts'));
+console.log('Passed activity labels, plurals, blank periods and separation from study legend styles.');
