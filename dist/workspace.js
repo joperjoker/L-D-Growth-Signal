@@ -6,7 +6,7 @@ const today=()=>new Date().toLocaleDateString('en-GB',{day:'numeric',month:'shor
 const storageKey='growthsignal.v3';
 const editor=$('editor');
 function fresh(){
- return {profiles:academy.map(makeProfile),active:7,large:false,contrast:false,ai:true,drafts:{},legacy:[]}
+ return {dataset:4,profiles:academy.map(makeProfile),active:7,large:false,contrast:false,ai:true,drafts:{},legacy:[]}
 }
 function migrate(old){
  const s=fresh(),owner=s.profiles[0];
@@ -23,7 +23,7 @@ function migrate(old){
 let storageOK=true,state;
 try{
  const stored=localStorage.getItem(storageKey),previous=localStorage.getItem('growthsignal.v2');
- state=stored?JSON.parse(stored):previous?migrate(JSON.parse(previous)):fresh()
+ state=stored?upgradeDemo(JSON.parse(stored)):previous?migrate(JSON.parse(previous)):fresh()
 }catch{state=fresh();storageOK=false}
 let course,projects,route,systemMode,toastTimer,dimension=-1,report;
 let range='all',from='',to='',customFrom='',customTo='';
@@ -37,7 +37,7 @@ function save(){
 const value=(n,d=1)=>n==null?'—':fmt(n,d);
 const signed=(n,d=1)=>n==null?'—':(n>0?'+':'')+fmt(n,d);
 const delta=(n,b)=>n==null||b==null?'—':signed(n-b);
-const deltaLabel=(n,b)=>n==null||b==null?'No comparable score':delta(n,b)+' vs baseline';
+const deltaLabel=(n,b)=>n==null||b==null?'No comparable score':delta(n,b)+' vs first project';
 const go=dest=>{if(location.hash==='#'+dest)render();else location.hash=dest};
 const pending=()=>state.profiles.flatMap(c=>c.projects.filter(p=>p.status==='In review').map(p=>[c,p]));
 const activeLearner=()=>identity(course);
@@ -63,7 +63,7 @@ function banner(){
  const people=report.people.length;
  const cards=team?
  [['Academy score',value(report.score,2),'/ 5'],['Matched growth',signed(report.improvement,2),report.paired.length+' people'],['Score coverage',report.covered.length,'of '+people],['Assessments',events.length,'in period']]:
- [['AI competency',value(first.score),'/ 5'],['Growth',signed(report.improvement),'in period'],['Assessments',events.length],['Applied at work',new Set(events.filter(p=>p.applied).map(p=>p.root)).size,'projects']];
+ [['AI competency',value(first.score),'/ 5'],['First to last',signed(report.improvement),'in period'],['Assessments',events.length],['Applied at work',new Set(events.filter(p=>p.applied).map(p=>p.root)).size,'projects']];
  return `<section class="banner"><canvas id="landscape" aria-hidden="true"></canvas>
  <div class="courseLine"><div class="label">${icon('trend',17)} ${team?'AI competency · Academy':'AI competency · Individual'} · ${displayDay(to)}</div>${button('How scoring works','method','linkBtn')}</div>
  ${metrics(cards)}
@@ -99,13 +99,13 @@ function renderPlot(){
  const series=trendFor(report,dimension);
  const w=el.clientWidth,h=w<420?214:228,L=32,R=w-32;
  if(w<80)return;
- const lectures=systemMode?[]:course.courses.filter(c=>c.day&&(route==='portfolio'||c.day>=from&&c.day<=to));
+ const lectures=systemMode?[]:course.courses.filter(c=>!c.archived&&c.day&&(route==='portfolio'||c.day>=from&&c.day<=to));
  const days=unique([...series.map(s=>s.day),...lectures.map(c=>c.day)]).sort();
  const x=day=>days.length===1?(L+R)/2:L+(R-L)*(Date.parse(day)-Date.parse(days[0]))/(Date.parse(days.at(-1))-Date.parse(days[0]));
  const y=a=>16+(5-a)*(h-54)/4;
  const nums=series.filter(d=>d.score!=null);
  $('change').textContent=nums.length>1?signed(nums.at(-1).score-nums[0].score,2)+' across dates':'';
- $('chartNote').innerHTML=`${dimension===-2?'Each complete assessment counts once. Select a date to inspect the projects.':systemMode?'Each learner counts once per date. Coverage can change. Select a point to see the assessments.':'Select a point to inspect that day’s assessments.'}`;
+ $('chartNote').innerHTML=`${dimension===-2?'Each complete assessment counts once. Select a date to inspect the projects.':systemMode? (nums.length?'Contributors at start and end · '+nums[0].n+' and '+nums.at(-1).n+'. ':'')+'Select a point to inspect assessments.':'Select a point to inspect that day’s assessments.'}`;
  if(!series.length){el.innerHTML='<div class="noData">No project assessments in this date range.</div>';$('chartNote').textContent='Choose a wider period or log a project.';return}
  let svg=`<defs><linearGradient id="blueShade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2454ff" stop-opacity=".19"/><stop offset="100%" stop-color="#2454ff" stop-opacity=".01"/></linearGradient></defs>`;
  for(let a=1;a<=5;a++)svg+=`<text x="5" y="${y(a)+4}">${a}</text><path d="M${L} ${y(a)} H${R}" stroke="#d6deeb" stroke-dasharray="3 4"/>`;
@@ -147,10 +147,10 @@ function skills(){
 function projectRows(pairs,review=false){
  return pairs.map(([c,p])=>{
   const avg=projectMean(p),total=p.matches.filter(m=>m.score!=null).length;
-  return `<button class="projectRow" data-action="${review?'review':'project'}:${p.id}"><span class="paper">${icon('doc',22)}</span><span><b>${esc(p.title)}</b><small>${esc(review?c.title+' · ':'')}${displayDay(p.day)}${p.applied?' · Applied at work':''}${p.history?.length?' · '+(p.history.length+1)+' versions':''}</small></span><span class="status">${esc(p.status)}</span><span class="num">${value(avg)}<small>${total}/5 pillars</small></span></button>`
+  return `<button class="projectRow" data-action="${review?'review:'+p.id:p.root&&projects.find(item=>item.id===p.root)?.logged!==p.logged?evidenceAction(p):'project:'+p.id}"><span class="paper">${icon('doc',22)}</span><span><b>${esc(p.title)}</b><small>${esc(review?c.title+' · ':'')}${displayDay(p.day)}${p.applied?' · Applied at work':''}${p.history?.length?' · '+(p.history.length+1)+' versions':''}</small></span><span class="status">${esc(p.status)}</span><span class="num">${value(avg)}<small>${total}/5 pillars</small></span></button>`
  }).join('')
 }
-const periodProjects=()=>route==='portfolio'?projects:projects.filter(p=>p.day>=from&&p.day<=to);
+const periodProjects=()=>route==='portfolio'?projects:[...new Map(report.events.map(p=>[p.root,p])).values()].sort(chron);
 function logPanel(short){
  const ordered=periodProjects().slice().reverse();
  return `<article class="panel section"><div class="row"><h3>${short?'Recent projects':'Projects'} · ${ordered.length}</h3>${short?'<a class="linkBtn" href="#projects">View project log</a>':button('Download CSV','csv','tablebtn')}</div>
@@ -160,21 +160,21 @@ function coaching(){
  const p=projects.findLast(p=>p.status==='Revision requested');
  const g=course.goal,progress=milestones(course,g,dateKey());
  const {achieved,remaining,hits}=progress;
- return `${p?`<article class="coach"><b>Revision requested</b><p>${esc(p.feedback)}</p>${button('Revise project','revise:'+p.id,'outline')}</article>`:''}
+ return `${p?`<article class="coach"><b>Revision requested</b><p>${esc(p.feedback)}<br><small>${p.seed?esc(p.validator)+" · Synthetic":"Local review simulation"}</small></p>${button('Revise project','revise:'+p.id,'outline')}</article>`:''}
  <article class="coach goal"><span class="paper">${icon(achieved?'seal':'trend',24)}</span><div><div class="label">${achieved?'Goal achieved':'My next milestone'} · ${Math.min(hits.length,g.count)} of ${g.count} projects · All time</div>
  <h3>${criteria[g.index]} · Level ${g.level} or higher</h3><p>${achieved?'You have demonstrated this skill across multiple projects. Choose your next challenge.':prompts[g.index]+' '+remaining+' more qualifying project'+(remaining===1?'':'s')+' to reach your goal.'}</p>
  <div class="ticks" aria-hidden="true">${Array.from({length:g.count},(_,i)=>'<i class="'+(i<hits.length?'hit':'')+'"></i>').join('')}</div>
  </div>${button(achieved?'Set next goal':'Edit goal','goal','outline')}</article>`
 }
 function courseList(){
- const training=course.courses.slice().sort((a,b)=>(b.day||'').localeCompare(a.day||''));
+ const training=course.courses.filter(c=>!c.archived).sort((a,b)=>(b.day||'').localeCompare(a.day||''));
  return `<article class="panel section"><div class="row"><h3>Course history</h3>${button('Add course','newCourse','tablebtn','plus')}</div><p class="muted">Courses mark learning opportunities on the timeline. Only assessed project work changes competency scores.</p>
- ${training.map(c=>`<button class="courseItem" data-action="detail:${c.id}"><span class="paper">${icon('book')}</span><span><b>${esc(c.title)}</b><small>${displayDay(c.day)} · ${projects.filter(p=>p.courseId===c.id).length} linked projects</small></span><span class="linkBtn">Details</span></button>`).join('')}</article>`
+ ${training.map(c=>`<button class="courseItem" data-action="detail:${c.id}"><span class="paper">${icon('book')}</span><span><b>${esc(c.title)}</b><small>${displayDay(c.day)} · ${projects.filter(p=>p.courseId===c.id).length} linked project${projects.filter(p=>p.courseId===c.id).length===1?'':'s'}</small></span><span class="linkBtn">Details</span></button>`).join('')}</article>`
 }
 function learnerDashboard(){
  $('heading').innerHTML=headline(route==='projects'?'Project log':'My learning',button('Switch learner','profiles','outline','person')+button('Add course','newCourse','outline','book')+button('Log project','newProject','primary','plus'));
  const prior=state.active===7&&state.legacy.length?`<article class="panel section"><h3>Earlier course work</h3><p>Older course-specific scores stay outside the shared rubric. Reassess a sample to bring it into this record.</p>${state.legacy.map((p,i)=>button(p.title+' · Reassess','prior:'+i,'courseItem')).join('')}</article>`:'';
- $('page').innerHTML=calendar()+(route==='projects'?logPanel(false)+practiceBlock()+courseList()+prior:banner()+(!projects.length?`<div class="panel empty"><h3>Start with a project</h3><p>Paste a work sample to set a baseline. You can add a course later.</p>${button('Log baseline','newProject','primary','plus')}</div>`:`<div class="columns learnerGrid">${graphBox()}${skills()}</div>`)+coaching()+logPanel(true)+courseList()+prior)
+ $('page').innerHTML=calendar()+(route==='projects'?logPanel(false)+practiceBlock()+courseList()+prior:banner()+(!projects.length?`<div class="panel empty"><h3>Start with a project</h3><p>Paste a work sample to set a baseline. You can add a course later.</p>${button('Log baseline','newProject','primary','plus')}</div>`:`<div class="columns learnerGrid">${graphBox()}${skills()}</div>`)+signalCard(report.people[0])+coaching()+logPanel(true)+courseList()+prior)
 }
 function practiceBlock(){
  return `<article class="panel section"><h3>Practice and application</h3><p class="muted">Practice quality and workplace use are self-reported. Neither changes the score.</p>${table(['Project','Practice quality','Applied at work?'],periodProjects().map(p=>[esc(p.title),p.quality||'—',p.applied?'Yes':'No']),'Practice indicators')}</article>`
@@ -183,11 +183,11 @@ function portfolio(){
  const events=report.events,first=events[0],last=events.at(-1);
  const excerpt=p=>p.seed?p.raw.split('\n\nAI working notes')[0]:p.raw;
  $('heading').innerHTML=headline('Growth portfolio',button('Log project','newProject','outline','plus')+(last?button('Print portfolio','print','primary','print'):''));
- $('page').innerHTML=`<section class="panel folio"><div class="label">${esc(activeLearner())} · ${last?.seed?'Synthetic example':'Local record'}</div><h2>AI competency portfolio</h2>${!last?'<p>Log your first project to start a portfolio.</p>':`<div class="pair samples">${[first,last].map((p,j)=>j&&first===last?'<article><h3>Next project</h3><p>Save another project to compare it with your baseline.</p></article>':`<article><div class="row"><b>${j?'Latest':'Baseline'} · ${displayDay(p.day)}</b><strong>${value(projectMean(p))} / 5</strong></div><h3>${esc(p.title)}</h3><blockquote>${esc(excerpt(p).slice(0,440)||'Synthetic scores only. The original work sample is unavailable.') }${excerpt(p).length>440?'…':''}</blockquote>${button('Inspect evidence','record:'+p.owner+':'+Date.parse(p.logged)+':'+p.root,'linkBtn')}</article>`).join('')}</div><div class="columns learnerGrid">${graphBox()}<article class="panel reviewNote"><h3>${esc(last.status)}</h3><p>${esc(last.feedback||'This work has no supervisor feedback yet.')}</p><small>${last.seed&&last.status==='Validated'?'Alex Lee · Team Supervisor · Synthetic validation':last.feedback?'Local reviewer simulation · Identity unverified':'Learner record'}</small>${last.seed&&last.status==='Validated'?'<small>Use Print portfolio to share this example.</small>':''}</article></div>`}</section>`+logPanel(false)
+ $('page').innerHTML=`<section class="panel folio"><div class="label">${esc(activeLearner())} · ${last?.seed?'Synthetic example':'Local record'}</div><h2>AI competency portfolio</h2>${!last?'<p>Log your first project to start a portfolio.</p>':`<div class="pair samples">${[first,last].map((p,j)=>j&&first===last?'<article><h3>Next project</h3><p>Save another project to compare it with your baseline.</p></article>':`<article><div class="row"><b>${j?'Latest':'First project'} · ${displayDay(p.day)}</b><strong>${value(projectMean(p))} / 5</strong></div><h3>${esc(p.title)}</h3><blockquote>${esc(excerpt(p).slice(0,440)||'Synthetic scores only. The original work sample is unavailable.') }${excerpt(p).length>440?'…':''}</blockquote>${button('Inspect evidence','record:'+p.owner+':'+Date.parse(p.logged)+':'+p.root,'linkBtn')}</article>`).join('')}</div><div class="columns learnerGrid">${graphBox()}<article class="panel reviewNote"><h3>${esc(last.status)}</h3><p>${esc(last.feedback||'This work has no supervisor feedback yet.')}</p><small>${last.seed&&last.status==='Validated'?esc(last.validator)+' · Synthetic validation':last.feedback?'Local reviewer simulation · Identity unverified':'Learner record'}</small>${last.seed&&last.status==='Validated'?'<small>Use Print portfolio to share this example.</small>':''}</article></div>`}</section>`+signalCard(report.people[0])+logPanel(false)
 }
 
 function roster(){
- return `<article class="panel section"><div class="row"><h3>Workforce by AI pillar</h3>${button('Download CSV','csv','tablebtn','table')}</div><p class="muted">Latest evidence through ${displayDay(to)}. Select a name for the development plan or a score for its source. Growth compares the first and last assessment dates in the selected period.</p><div class="wide"><table class="matrix"><thead><tr><th scope="col">Learner</th>${criteria.map(s=>`<th scope="col">${s}</th>`).join('')}<th scope="col">Mean</th><th scope="col">Growth</th><th scope="col">Last assessed</th></tr></thead><tbody>
+ return `<article class="panel section"><div class="row"><h3>Workforce by AI pillar</h3>${button('Download CSV','csv','tablebtn','table')}</div><p class="muted">Latest evidence through ${displayDay(to)}, including provisional scores. Select a name for the development plan or a score for its source. Growth compares the first and last assessment dates in the selected period.</p><div class="wide"><table class="matrix"><thead><tr><th scope="col">Learner</th>${criteria.map(s=>`<th scope="col">${s}</th>`).join('')}<th scope="col">Mean</th><th scope="col">Growth</th><th scope="col">Last assessed</th></tr></thead><tbody>
  ${report.people.map(x=>`<tr><th scope="row"><button class="who" data-action="bio:${x.profile.id}">${esc(x.profile.title)}</button><small>${profileBio(x.profile).role} · ${profileBio(x.profile).years} yr</small></th>${x.scores.map((v,i)=>`<td>${v?`<button class="level l${v}" data-action="history:${x.profile.id}:${i}" aria-label="${x.profile.title}, ${criteria[i]}, level ${v}">${v}</button>`:'—'}</td>`).join('')}<td><b>${value(x.score)}</b></td><td>${report.paired.includes(x)?delta(x.score,x.first.score):'—'}</td><td>${x.events.length?displayDay(x.events.at(-1).day):'—'}</td></tr>`).join('')}
  </tbody></table></div><p class="note">The academy target is level 4 or above in every pillar. Missing evidence stays blank. A high mean alone cannot meet the target.</p></article>`
 }
@@ -212,15 +212,7 @@ function manager(){
  $('heading').innerHTML=headline(reviews?'Project reviews':'Academy overview',reviews?button('Academy overview','system'):button('Review queue ('+queue.length+')','reviews','primary','list'));
  $('page').innerHTML=reviews?`<article class="panel"><h3>Awaiting review · ${queue.length}</h3><p class="muted">Check the supporting passages and rate each AI pillar. A review adds a dated assessment to the correct learner’s history.</p>${queue.length?projectRows(queue,true):'<div class="empty"><p>No pending reviews. Submit a project from the learner view to try the review process.</p><a class="outline" href="#learner">Open learner view</a></div>'}</article>
  <article class="panel section"><h3>Other local projects</h3>${local.length?projectRows(local,true):'<p class="muted">New projects will appear here.</p>'}</article>`:
- calendar()+banner()+`<div class="columns learnerGrid">${graphBox()}${skills()}</div>`+roster()+academyInsight()+`<article class="panel section"><h3>Interventions and follow-up</h3><p class="muted">The nearest assessments before and after each course provide context. Changes cannot establish course impact.</p>${interventions()}</article>`
-}
-function interventions(){
- const rows=report.people.flatMap(x=>x.profile.courses.filter(c=>c.day>=from&&c.day<=to).map(c=>{
-  const before=x.events.filter(p=>p.day<c.day&&projectMean(p)!=null).at(-1),after=x.events.find(p=>p.day>c.day&&projectMean(p)!=null);
-  const cell=p=>p?displayDay(p.day,false)+' · '+value(projectMean(p)):'No sample';
-  return [esc(c.title),x.profile.title,displayDay(c.day),cell(before),cell(after)]
- }));
- return rows.length?table(['Intervention','Learner','Date','Before','After'],rows,'Course context, complete projects only'):'<p>No courses recorded in this period.</p>'
+ calendar()+banner()+`<div class="columns learnerGrid">${graphBox()}${skills()}</div>`+signalTeam()+roster()+academyInsight()+`<article class="panel section"><h3>Interventions and follow-up</h3><p class="muted">Each course shows its target pillar on the last complete project before training and the first different, explicitly linked complete project afterwards. The earlier project may predate this period. Courses without a target use the project mean. Open a date to inspect the work. Differences cannot establish a course effect.</p>${interventions()}</article>`
 }
 function render(){
  applyPrefs();
@@ -252,9 +244,10 @@ function progressTable(){
  $('tables').showModal()
 }
 function csv(){
- const rows=[['Learner ID','Project ID','Learner','Role','Years in organisation','Project','Assessment date (SGT)','Logged (UTC)','Method','Status',...criteria,'Project mean','Course','Course date','Applied at work','Practice quality'],...report.events.map(p=>{
+ const ratings=new Map(report.people.map(x=>[x.profile.id,signalLabels[practical(x).key]]));
+ const rows=[['Learner ID','Project ID','Learner','Role','Years in organisation','Project','Assessment date (SGT)','Logged (UTC)','Method','Status',...criteria,'Project mean','Course','Course date','Applied at work','Practice quality','Comparable review','Practical significance (learner in period)','Range start','Range end'],...report.events.map(p=>{
   const owner=state.profiles.find(c=>c.id===p.owner),bio=profileBio(owner),linked=owner.courses.find(c=>c.id===p.courseId);
-  return [names(owner.id),p.root,owner.title,bio.role,bio.years,p.title,p.day,p.logged,p.method,p.status,...p.matches.map(m=>m.score??''),value(projectMean(p),2),linked?.title||'',linked?.day||'',p.applied?'Yes':'No',p.quality||'']
+  return [names(owner.id),p.root,owner.title,bio.role,bio.years,p.title,p.day,p.logged,p.method,p.status,...p.matches.map(m=>m.score??''),projectMean(p)==null?'':value(projectMean(p),2),linked?.title||'',linked?.day||'',p.applied?'Yes':'No',p.quality||'',p.comparable?'Yes':'No',ratings.get(p.owner),from,to]
  })];
  const content=rows.map(row=>row.map(v=>'"'+String(v).replace(/^\s*[=+@-]/,m=>"'"+m).replaceAll('"','""')+'"').join(',')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'text/csv'}));a.download='academy-assessments.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
@@ -265,18 +258,18 @@ function dayView(day){
 }
 const namesFor=id=>state.profiles.find(c=>c.id===Number(id)).title;
 function recordView(p){
- modal(p.title,`<p>${namesFor(p.owner)} · Assessed ${displayDay(p.day)} · ${esc(p.method)}</p><small>Logged ${sgTime(p.logged)}</small>${rawPreview(p.raw)}${p.matches.map((m,i)=>`<section class="match"><b>${criteria[i]} · ${value(m.score)} / 5</b><p>${esc(m.quote||'No evidence')}</p><small>${esc(m.reason)}</small></section>`).join('')}${p.feedback?`<p>${esc(p.feedback)}</p>`:''}`,button('View profile','bio:'+p.owner,'outline'))
+ modal(p.title,`<p>${namesFor(p.owner)} · Assessed ${displayDay(p.day)} · ${esc(p.method)}</p><small>Logged ${sgTime(p.logged)}</small>${projectContext(p)}${rawPreview(p.raw)}${p.matches.map((m,i)=>`<section class="match"><b>${criteria[i]} · ${value(m.score)} / 5</b><p>${esc(m.quote||'No evidence')}</p><small>${esc(m.reason)}</small></section>`).join('')}${p.feedback?`<p>${esc(p.feedback)}<br><small>${p.seed?esc(p.validator)+" · Synthetic":"Local review simulation"}</small></p>`:''}`,button('View profile','bio:'+p.owner,'outline'))
 }
 function showProfile(c){
- const b=profileBio(c),person=summary([c],from,to).people[0];
- modal(c.title,`<p>${b.role} · ${tenure(c)}</p><h3>${b.transition}</h3><p>${b.context}</p><p><b>Strengths</b><br>${b.strength}</p><p><b>Academy support plan</b><br>${b.support}</p><div class="label">Through ${displayDay(to)}</div>${table(['AI pillar','Level','Evidence date'],criteria.map((k,i)=>[k,value(person.scores[i]),person.latest[i]?displayDay(person.latest[i].day):'—']),'Demonstrated skills')}<p>${person.events.length} assessments · ${c.courses.filter(k=>k.day&&k.day<=to).length} interventions</p><h3>Evidence history</h3>${person.events.slice().reverse().map(p=>`<button class="courseItem" data-action="profileRecord:${c.id}:${Date.parse(p.logged)}:${p.root}"><span>${esc(p.title)}<small>${displayDay(p.day)} · ${esc(p.method)}</small></span><b>${value(projectMean(p))}</b></button>`).join('')||'<p>No evidence through this date.</p>'}`,button('All profiles','profiles')+button('Open learner','person:'+c.id,'primary'))
+ const b=profileBio(c),person=report.people.find(p=>p.profile.id===c.id)||summary([c],from,to).people[0];
+ modal(c.title,`<p>${b.role} · ${tenure(c)}</p><h3>${b.transition}</h3><p>${b.context}</p><p><b>Strengths</b><br>${b.strength}</p><p><b>Academy support plan</b><br>${b.support}</p><div class="label">Through ${displayDay(route==='portfolio'?dateKey():to)}</div>${table(['AI pillar','Level','Evidence date'],criteria.map((k,i)=>[k,value(person.scores[i]),person.latest[i]?displayDay(person.latest[i].day):'—']),'Demonstrated skills')}<p>${person.events.length} assessments · ${c.courses.filter(k=>!k.archived&&k.day&&k.day<=(route==='portfolio'?dateKey():to)).length} interventions</p><h3>Practical significance</h3>${chip(practical(person))}<p>${practical(person).reason}</p><h3>Evidence history</h3>${person.events.slice().reverse().map(p=>`<button class="courseItem" data-action="profileRecord:${c.id}:${Date.parse(p.logged)}:${p.root}"><span>${esc(p.title)}<small>${displayDay(p.day)} · ${esc(p.method)}</small></span><b>${value(projectMean(p))}</b></button>`).join('')||'<p>No evidence through this date.</p>'}`,button('All profiles','profiles')+button('Open learner','person:'+c.id,'primary'))
 }
 function profiles(){
  modal('Choose a learner','<p>Each profile has a separate portfolio and goal. All five contribute to the academy view.</p>'+state.profiles.map(c=>`<button class="courseItem" data-action="person:${c.id}"><span class="badge">${initials(c)}</span><span><b>${c.title}</b><small>${profileBio(c).role} · ${tenure(c)}</small></span>${buttonLabel(c)}</button>`).join(''))
 }
 const buttonLabel=c=>c.id===state.active?'<b class="blue">Selected</b>':'';
 function method(){
- modal('How scoring works',`<p>Each project is assessed on five AI pillars. Read the supporting passages and check whether they meet the rubric. A missing passage leaves that pillar unassessed.</p><h3>Individual</h3><p>The latest recorded demonstration of each pillar counts, through the end date. All five are required for a mean. Partial projects update only the pillars they demonstrate.</p><h3>Organisation</h3><p>Each learner with a complete profile counts once. A project mean instead counts every complete assessment, including reassessments. Saved scores count immediately, including self-assessments and work awaiting review. A confirmed review adds a new dated record.</p><h3>Time and growth</h3><p>All dates use Singapore time. Each trend point is a daily snapshot. Matched growth compares the first and last snapshots in the period for each person with two or more assessment dates and complete scores at both points. We then average those changes. Different coverage can change a group average.</p><p>Courses carry no points. Goals count distinct projects. These five fictional profiles illustrate an internal academy framework, not a validated qualification.</p>`,button('View AI rubric','rubric','primary'))
+ modal('How scoring works',`<p>Each project is assessed on five AI pillars. Read the supporting passages and check whether they meet the rubric. A missing passage leaves that pillar unassessed.</p><h3>Individual</h3><p>The latest recorded demonstration of each pillar counts, through the end date. All five are required for a mean. Partial projects update only the pillars they demonstrate.</p><h3>Organisation</h3><p>Each learner with a complete profile counts once. A project mean instead counts every complete assessment, including reassessments. Saved scores count immediately, including self-assessments and work awaiting review. A confirmed review adds a new dated record.</p><h3>Time and growth</h3><p>All dates use Singapore time. Each trend point is a daily snapshot. Matched growth compares the first and last snapshots in the period for each person with two or more assessment dates and complete scores at both points. We then average those changes. Different coverage can change a group average.</p><p>Courses carry no points. Goals count distinct projects. These five fictional profiles illustrate an internal academy framework, not a validated qualification.</p>`,button('Practical significance','rules')+button('View AI rubric','rubric','primary'))
 }
 function renderRubric(){
  $('anchors').innerHTML=criteria.map((n,i)=>`<details ${i===0?'open':''}><summary>${n}</summary><p>${objectives[i]}</p><ol>${rubric[i].map(v=>`<li>${v}</li>`).join('')}</ol></details>`).join('')

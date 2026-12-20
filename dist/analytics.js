@@ -106,13 +106,58 @@ function rateWork(raw){
   return {score,quote,reason:'Suggested anchor · '+rubric[i][score-1]+'. Check the passage before saving.'}
  })
 }
-const aiExample=`I chose AI for the task of drafting a comparison because it can organise options quickly, but final decisions stay with a human reviewer.
+const aiExample=`Decision brief · Trial the shared intake form for one more cycle. The estimated handling cost per request fell from $10 to $8. Volumes differed, so do not assume the change will last.
+I chose AI for the task of drafting a comparison because it can organise options quickly, but final decisions stay with a human reviewer.
 I revised the prompt to extract two options from a supplied source into a table after the first draft omitted costs.
-I checked the AI output against the original records and recalculated the savings from 30% to 20%, documenting the remaining uncertainty.
+I checked the AI output against the original records and corrected the AI estimate of 30% savings to ($10 − $8) ÷ $10 = 20%, documenting the remaining uncertainty about volume.
 I removed personal identifiers from the AI input and assigned a human reviewer to sign off.
 The team adopted the workflow and reduced processing time from 50 to 35 minutes. This was a single trial.`;
-const aiFollowup=`I compared AI with a manual review for the triage task because accuracy matters and set a stop rule for missed cases.
-I tested three versions of the prompt and changed the instructions to classify the source examples in a table.
+const aiFollowup=`Triage review · Keep urgent cases under manual review. In the second batch of 100 requests, five needed rework and two classifications are still open.
+I compared AI with a manual review for the triage task because accuracy matters and set a stop rule for missed cases.
+I tested three versions of the prompt and changed the instructions to classify the source examples in a table. The version requiring an urgency reason caught all six priority cases, while the others caught four and five.
 I checked the AI output against the register and reconciled incorrect totals, noting that two unresolved records remain.
-I anonymised personal data, audited the results across groups and corrected a bias in the examples.
-The team adopted the workflow and reduced rework from 12 to 5 cases, then repeated the measurement to monitor quality.`;
+I anonymised personal data, audited the results across groups and corrected a bias in the examples that led to missed requests from the evening shift.
+The team adopted the workflow and reduced rework from 12 to 5 cases per 100, then repeated the measurement to monitor quality. The third batch had six returns and no missed urgent items.`;
+
+// 10 units per point. A level on one of five pillars is two units.
+// Compare integer sums to avoid floating-point errors on the ±0.6 boundary.
+const signalLabels={gain:'Significant gain',loss:'Significant decline',flat:'No net change',small:'Below threshold',short:'Insufficient evidence'};
+function practical(person,cut=6){
+ const latest=new Map();
+ for(const p of person.period)latest.set(p.root,p);
+ const byDay=new Map();
+ for(const p of [...latest.values()].sort(chron)){
+  if(p.comparable===true&&['Validated','Reviewed'].includes(p.status)&&projectMean(p)!=null)byDay.set(p.day,p)
+ }
+ const pool=[...byDay.values()];
+ const n=pool.length;
+ const short=reason=>({key:'short',pool,reason,n,cut});
+ if(n<4)return short('Four dates with distinct, reviewed projects are needed. Widen the period or collect more comparable work.');
+ const last=pool.at(-1);
+ const prior=pool.slice(2,-1).findLast(p=>p.day<=offsetDay(last.day,-7));
+ if(!prior)return short('The follow-ups are too close together. Collect another project at least seven days after the first follow-up.');
+ const rows=[pool[0],pool[1],prior,last];
+ const base=criteria.map((_,i)=>rows[0].matches[i].score+rows[1].matches[i].score);
+ const changes=rows.slice(2).map(p=>p.matches.map((m,i)=>2*m.score-base[i]));
+ const sum=arr=>arr.reduce((a,b)=>a+b,0);
+ const steps=changes.map(sum);
+ const shared=direction=>criteria.filter((_,i)=>changes.every(ds=>direction*ds[i]>=2));
+ const up=shared(1),down=shared(-1);
+ const gain=steps.every(v=>v>=cut)&&up.length>=2;
+ const loss=steps.every(v=>v<=-cut)&&down.length>=2;
+ const key=gain?'gain':loss?'loss':steps[1]===0?'flat':'small';
+ const list=xs=>new Intl.ListFormat('en-GB').format(xs.map((s,i)=>s==='AI task selection'||i===0?s:s[0].toLowerCase()+s.slice(1)));
+ const reason=gain?(up.length===5?'Both checks show at least one full level of improvement in every pillar.':'Both checks meet the threshold. Repeated gains in '+list(up)+'.'):
+ loss?'Both checks meet the decline threshold. Repeated drops in '+list(down)+'. Review changes in task difficulty and working conditions.':
+ key==='flat'?'The latest score returns to the two-project baseline. Individual pillars can still change.':
+ steps.every(v=>v>=cut)||steps.every(v=>v<=-cut)?'The overall shift did not repeat across two of the same pillars.':'The change did not reach the required size in the same direction on both checks.';
+ return {key,cut,n,pool,reason,rows,up,down,base:base.map(v=>v/2),start:sum(base)/10,deltas:steps.map(v=>v/10),shift:sum(steps)/20}
+}
+function courseCheck(person,c){
+ const valid=person.events.filter(p=>projectMean(p)!=null);
+ const before=valid.filter(p=>p.day<c.day).at(-1);
+ const after=valid.find(p=>p.day>c.day&&p.courseId===c.id&&p.root!==before?.root);
+ const get=p=>!p?null:Number.isInteger(c.pillar)?p.matches[c.pillar].score:projectMean(p);
+ const a=get(before),b=get(after);
+ return {before,after,a,b,change:a!=null&&b!=null?Math.round((b-a)*10)/10:null}
+}

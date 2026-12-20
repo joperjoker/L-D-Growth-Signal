@@ -27,15 +27,15 @@ function settings(){
  <p>Switching views simulates a supervisor. It does not verify anyone’s identity.</p>`,button('Clear local entries','reset','linkBtn')+button('Save settings','savePrefs','primary'));
  readyAI().then(ok=>{if($('aiStatus'))$('aiStatus').textContent=ok?'On-device AI is ready for English text up to 14,000 characters. Longer documents use local rules.':'No on-device model is ready here. Local rules will match wording and suggest provisional scores.'})
 }
-function details(key){
- const c=course.courses.find(row=>row.id===key);
- modal(c.title,`<p>${course.title} · ${displayDay(c.day)} · No score assigned</p><h3>Learning objectives</h3><ol>${c.goals.map(g=>`<li>${esc(g)}</li>`).join('')}</ol><h3>Outline</h3><p class="raw">${esc(c.outline||'No outline added.')}</p><h3>Materials</h3><p class="raw">${esc(c.materials||'No materials added.')}</p>${rawPreview(c.source,c.files)}<p>Course participation is context. Demonstrate what you applied in a project.</p>`,button('Log related project','related:'+key,'primary'))
+function details(key,owner=course){
+ const c=owner.courses.find(row=>row.id===key);
+ modal(c.title,`<p>${owner.title} · ${displayDay(c.day)} · No score assigned</p><h3>Learning objectives</h3><ol>${c.goals.map(g=>`<li>${esc(g)}</li>`).join('')}</ol><h3>Outline</h3><p class="raw">${esc(c.outline||'No outline added.')}</p><h3>Materials</h3><p class="raw">${esc(c.materials||'No materials added.')}</p>${rawPreview(c.source,c.files)}<p>Course participation is context. Demonstrate what you applied in a project.</p>`,systemMode?button('View profile','bio:'+owner.id,'primary'):button('Log related project','related:'+key,'primary'))
 }
 function alignment(c,rows){
  if(!c)return '';
  const hints=[/\b(task|suitability|use case|human judgement|adds value|delegate|decision|decide)\b/i,/prompt|instruct|context|output format/i,/verify|check|validat|verific|accuracy|reconcil|discrepan/i,/bias|data protection|sensitive|privacy|risk|safeguard|accountab|fairness/i,/workflow|process|outcome|baseline|efficiency|impact/i];
- return `<details><summary>Course links · ${esc(c.title)}</summary><p>Suggested links by wording. These give context only.</p>${c.goals.map(g=>{
- const items=criteria.flatMap((name,i)=>hints[i].test(g)&&rows[i].quote?[`<li><b>${name}</b> · “${esc(rows[i].quote)}”</li>`]:[]);
+ return `<details><summary>Course links · ${esc(c.title)}</summary><p>${c.seed?'Course focus and matching project evidence.':'Suggested links by wording.'} These give context only.</p>${c.goals.map(g=>{
+ const items=criteria.flatMap((name,i)=>(Number.isInteger(c.pillar)?c.pillar===i:hints[i].test(g))&&rows[i].quote?[`<li><b>${name}</b> · “${esc(rows[i].quote)}”</li>`]:[]);
  return `<p>${esc(g)}</p>${items.length?'<ul>'+items.join('')+'</ul>':'<small>No clear match in this work sample.</small>'}`
  }).join('')}</details>`
 }
@@ -84,7 +84,7 @@ function inputFlow(){
  modal(b?'Add course':original?'Revise project':projects.length?'Log project':'Log baseline',`
  <p><b>${esc(identity(course))}</b><br>${b?'Log a learning intervention. Course attendance leaves scores unchanged.':'Describe where you used AI, what you asked it to do, what you verified, how you managed risk and what changed.'}</p>
  <div class="row dateFields"><label class="field">${b?'Course date':'Assessment date'}<input id="day" type="date" min="2000-01-01" max="${dateKey()}" value="${flow.day}"></label>
- ${b?'':`<label class="field">Related course (optional)<select id="related"><option value="">Independent project</option>${course.courses.map(c=>`<option value="${c.id}" ${flow.courseId===c.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label>`}</div>
+ ${b?'':`<label class="field">Related course (optional)<select id="related"><option value="">Independent project</option>${course.courses.filter(c=>!c.archived||c.id===flow.courseId).map(c=>`<option value="${c.id}" ${flow.courseId===c.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label>`}</div>
  ${original?`<p class="insight">Reviewer feedback · ${esc(original.feedback)}</p>`:''}
  ${field('name',b?'Course title (optional)':'Project title (optional)',flow.title)}
  <label class="upload">${icon('folder',24)}<span><b>Choose files or drop them here</b><small>PDF, DOCX, PPTX, TXT, MD or CSV · 8 MB per file</small></span><input type="file" multiple accept=".txt,.pdf,.md,.csv,.docx,.pptx" id="files"></label><p class="note" id="fileMsg" role="status">${esc(flow.files)}</p>
@@ -176,14 +176,14 @@ function showProject(key,review=false){
  const actions=review&&p.status==='In review'?button('Request revision','return:'+key)+button('Confirm evidence','confirm:'+key,'primary'):review||p.seed?'':p.status==='Revision requested'?button('Revise project','revise:'+key,'primary'):p.status==='Self-assessed'?button('Edit assessment','editScores:'+key)+button('Submit for review','send:'+key,'primary'):'';
  modal(p.title,`<p>${esc(c.title)} · Assessed ${displayDay(p.day)}<br>Logged ${sgTime(p.logged)}<br>${esc(c.courses.find(k=>k.id===p.courseId)?.title||'Independent project')}</p><div class="row"><b>${esc(p.status)}</b><b>${value(projectMean(p))} / 5</b></div>
  <small>${esc(p.method)} · ${p.applied?'Applied at work':'No workplace use recorded'} · Practice quality ${p.quality||'—'}</small>
- ${p.feedback?`<p class="insight">${esc(p.feedback)}<small>${p.seed?'Alex Lee · Team Supervisor · Synthetic':'Local review simulation'}</small></p>`:''}
- ${rawPreview(p.raw,p.files)}${alignment(c.courses.find(k=>k.id===p.courseId),p.matches)}
+ ${p.feedback?`<p class="insight">${esc(p.feedback)}<small>${p.seed?esc(p.validator)+' · Synthetic':'Local review simulation'}</small></p>`:''}
+ ${projectContext(p)}${rawPreview(p.raw,p.files)}${alignment(c.courses.find(k=>k.id===p.courseId),p.matches)}
  ${p.matches.map((m,i)=>`<section class="match"><div class="row"><b>${criteria[i]}</b>${review&&actions?scoreSelect(i,m):'<b>'+(m.score?m.score+' / 5':'Unassessed')+'</b>'}</div>
  <p>${m.quote?'“'+esc(m.quote)+'”':'No supporting excerpt.'}</p><small>${esc(m.reason)}</small>
  ${p.initial&&p.initial[i].score!==m.score?`<small>Original suggestion · ${value(p.initial[i].score)}.</small>`:''}
  ${base?`<small>${deltaLabel(m.score,base.matches[i].score)} · ${delta(m.score,prev.scores[i])} vs previous</small>`:''}</section>`).join('')}
  ${(p.history||[]).map((old,i)=>`<details><summary>Previous version ${i+1} · ${displayDay(old.day)} · ${value(projectMean(old))} / 5</summary><p>${esc(old.raw)}</p><p>Feedback · ${esc(old.feedback)}</p></details>`).join('')}
- ${review&&actions?`<p class="note">A local reviewer can adjust supported scores. Confirmation adds an assessment dated today. Requesting a revision leaves the previous scores unchanged. ${button('View AI rubric','rubric','linkBtn')}</p>${field('feedback','Review feedback','',3,1500)}`:''}`,actions)
+ ${review&&actions?`<p class="note">A local reviewer can adjust supported scores. Confirmation adds an assessment dated today. Requesting a revision leaves the previous scores unchanged. ${button('View AI rubric','rubric','linkBtn')}</p>${check('comparable','Comparable to this learner’s other work',false)}<p class="note">${profileBio(c).series}. Tick only for a similar task, level of difficulty and degree of assistance. Only complete comparable reviews count towards practical significance.</p>${field('feedback','Review feedback','',3,1500)}`:''}`,actions)
 }
 function decision(action,key){
  const p=state.profiles.flatMap(c=>c.projects).find(p=>p.id===key);
@@ -198,7 +198,7 @@ function decision(action,key){
    if(matches.some(m=>m.score&&(!m.quote||attendanceOnly(m.quote)||!p.raw.includes(m.quote))))return error('Request a revision to supply evidence for unassessed pillars.');
    p.history=[...(p.history||[]),{...p,history:undefined}];
    matches.forEach((m,i)=>{m.reason=m.score?'Reviewer rating · '+rubric[i][m.score-1]:'No rating recorded.'});
-   p.matches=matches;p.method='System review · Local simulation';p.day=dateKey();p.date=displayDay(p.day);p.logged=new Date().toISOString();
+   p.comparable=$('comparable').checked;p.matches=matches;p.method='System review · Local simulation';p.day=dateKey();p.date=displayDay(p.day);p.logged=new Date().toISOString();
    state.profiles.find(c=>c.projects.includes(p)).projects.sort(chron)
   }
   p.reviewedAt=new Date().toISOString();
@@ -237,6 +237,9 @@ document.addEventListener('click',e=>{
  case 'detail':details(key);break;
  case 'related':startFlow(false,null,false,key);draft();break;
  case 'method':method();break;
+ case 'rules':ruleInfo();break;
+ case 'signal':inspectSignal(+key);break;
+ case 'classInfo':details(el.dataset.action.split(':')[2],state.profiles.find(p=>p.id===+key));break;
  case 'goal':goalForm();break;
  case 'saveGoal':course.goal={index:+val('targetSkill'),level:+val('targetLevel'),count:+val('targetCount')};save();editor.close();render();toast('Personal goal saved.');break;
  case 'range':if(key==='custom'){modal('Choose assessment dates',`<p>Dates use Singapore time. The end date sets the snapshot for each learner.</p><label class="field">From<input id="from" type="date" min="2000-01-01" max="${dateKey()}" value="${from}"></label><label class="field">To<input id="to" type="date" min="2000-01-01" max="${dateKey()}" value="${to}"></label>`,button('Apply dates','applyDates','primary'))}else{range=key;render()}break;

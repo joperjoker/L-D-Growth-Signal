@@ -26,7 +26,7 @@ const fmt=(n,p=1)=>n.toLocaleString('en-GB',{minimumFractionDigits:p,maximumFrac
 const score=n=>fmt(n)+' / 5';
 function table(head,rows,caption){
  if(head.length>3&&matchMedia('(max-width:550px)').matches){
-   return rows.map(row=>'<h3>'+row[0]+'</h3>'+table([head[0]==='Criterion'?'Level':'Measure',head[0]==='Criterion'?'Example':'Score'],row.slice(1).map((value,i)=>[head[i+1],value]),caption+' · '+row[0])).join('');
+   return rows.map(row=>'<h3>'+row[0]+'</h3>'+table([head[0]==='Criterion'?'Level':'Measure',head[0]==='Criterion'?'Example':'Value'],row.slice(1).map((value,i)=>[head[i+1],value]),caption+' · '+String(row[0]).replace(/<[^>]*>/g,' '))).join('');
  }
  return '<table><caption class="sr">'+caption+'</caption><thead><tr>'+head.map(label=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr><th scope="row">'+row[0]+'</th>'+row.slice(1).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 }

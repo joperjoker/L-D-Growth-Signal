@@ -41,56 +41,148 @@ const overview=()=>summary(profiles,start,end);
 const r=overview();
 assert.equal(profiles.length,5);
 assert.equal(new Set(profiles.map(p=>p.id)).size,5);
-assert.equal(r.events.length,22);
-assert.equal(new Set(r.events.map(e=>e.root)).size,22);
-assert.deepEqual(r.people.map(x=>x.score),[3.8,2.8,4.4,3,5]);
-assert.deepEqual(r.people.map(x=>x.first.score),[1.4,2,2.8,1,3.4]);
-assert.deepEqual(r.skills.map(x=>x.avg),[4,3.8,3.8,3.8,3.6]);
-checkNear(r.score,3.8);
-checkNear(r.improvement,1.68);
-checkNear(r.projectScore,64/22);
+assert.equal(r.events.length,27);
+assert.equal(new Set(r.events.map(e=>e.root)).size,27);
+assert.equal(new Set(r.events.map(e=>e.title)).size,27);
+assert.equal(new Set(r.events.flatMap(e=>e.matches.map(m=>m.quote))).size,135);
+assert.equal(new Set(profiles.flatMap(p=>p.courses.map(c=>c.id))).size,15);
+assert.deepEqual(r.people.map(x=>x.score),[4,2.6,4.2,3.2,3.4]);
+assert.deepEqual(r.people.map(x=>x.first.score),[2,2.6,3.2,2.8,4]);
+assert.deepEqual(r.skills.map(x=>x.avg),[3.6,3.4,3.2,3.8,3.4]);
+checkNear(r.score,3.48);
+checkNear(r.improvement,0.56);
+checkNear(r.projectScore,86/27);
 assert.equal(r.covered.filter(levelReady).length,2);
-for(const e of r.events){
- const profile=profiles.find(p=>p.id===e.owner);
- assert(profile.projects.some(p=>p.id===e.root));
- if(e.courseId)assert(profile.courses.some(c=>c.id===e.courseId&&c.day<=e.day));
- assert.equal(e.matches.length,5);
- for(const m of e.matches)assert(observed(m.score)&&Number.isInteger(m.score)&&m.quote&&e.raw.includes(m.quote));
+const keys=(people,cut)=>people.map(x=>practical(x,cut).key);
+assert.deepEqual(keys(r.people),['gain','flat','gain','small','loss']);
+assert.deepEqual(keys(r.people,8),['gain','flat','small','small','small']);
+assert.deepEqual(keys(r.people,4),['gain','flat','gain','small','loss']);
+assert.deepEqual(r.people.map(x=>practical(x).deltas),[[1.7,1.9],[0.2,0],[0.6,1],[0.2,0.4],[-0.6,-0.6]]);
+assert.deepEqual(r.people.map(x=>x.profile.courses.map(c=>courseCheck(x,c).change)),[[1,0,1],[0,1,0],[0,1,1],[1,0,1],[0,-2,0]]);
+for(const x of r.people){
+ const profile=x.profile;
+ assert(profile.projects.length>=5);
+ assert.equal(profile.courses.length,3);
+ assert.equal(profile.projects.at(-1).validator,profileBio(profile).validator);
+ assert.equal(new Set(practical(x).rows.map(p=>p.root)).size,4);
+ for(const c of profile.courses){
+  const {before,after}=courseCheck(x,c);
+  assert(c.materials&&c.outline&&c.goals.length);
+  assert(before.day<c.day&&after.day>c.day&&after.courseId===c.id);
+  assert.equal(after.owner,profile.id);
+  assert.equal(before.owner,profile.id);
+ }
+ for(const e of historyOf(profile)){
+  assert.equal(e.owner,profile.id);
+  assert.equal(e.day,dateKey(new Date(e.logged)));
+  assert.equal(e.matches.length,5);
+  if(e.courseId)assert(profile.courses.some(c=>c.id===e.courseId&&c.day<e.day));
+  for(const [i,m] of e.matches.entries()){
+   assert(observed(m.score)&&Number.isInteger(m.score)&&m.quote&&e.raw.includes(m.quote));
+   assert(m.reason.endsWith(rubric[i][m.score-1]));
+  }
+ }
 }
 for(const d of trendFor(r,-1)){
  const latest=profiles.map(x=>x.projects.filter(p=>p.day<=d.day).at(-1)).filter(Boolean);
  assert.equal(d.n,latest.length);
  checkNear(d.score,mean(latest.map(projectMean)));
 }
+const recent=structuredClone(r.people[0]);
+recent.period.push({...structuredClone(recent.period.at(-1)),root:'late-test',day:'2026-12-20'});
+assert.deepEqual(practical(recent).rows.map(p=>p.day),['2026-11-02','2026-11-09','2026-12-07','2026-12-20']);
+assert.equal(practical(recent).key,'gain');
+const pure=structuredClone(profiles);
+for(const p of pure)p.courses=[];
+assert.equal(summary(pure,start,end).score,r.score);
+assert.deepEqual(keys(summary(pure,start,end).people),keys(r.people));
+assert.equal(summary(profiles,'2026-10-01','2026-10-31').score,null);
+assert.equal(dateKey(new Date('2026-12-18T17:00:00Z')),end);
+const four=structuredClone(practical(r.people[2]).rows);
+const trial=changes=>{const period=structuredClone(four);changes(period);return practical({period}).key};
+assert.equal(trial(p=>p[3].root=p[2].root),'short');
+assert.equal(trial(p=>p[3].day=p[2].day),'short');
+assert.equal(trial(p=>p[3].day=offsetDay(p[2].day,6)),'short');
+assert.equal(trial(p=>p[3].day=offsetDay(p[2].day,7)),'gain');
+assert.equal(trial(p=>p[3].comparable=false),'short');
+assert.equal(trial(p=>p[3].status='In review'),'short');
+assert.equal(trial(p=>p[3].matches[3].score=null),'short');
+assert.equal(trial(p=>p[2].matches[3].score=3),'small');
+assert.equal(trial(p=>{for(const [n,e] of p.entries())e.matches.map((m,i)=>m.score=i?2:n<2?1:5)}),'small');
+assert.equal(trial(p=>{for(const [n,e] of p.entries())e.matches.map((m,i)=>m.score=n<2?2:n===2&&i<3||n===3&&i>1?3:2)}),'small');
+assert(keys(summary(profiles,'2026-12-07',end).people).every(k=>k==='short'));
 const jamie=profiles[0];
 jamie.courses.push({id:'test',day:end,goals:objectives});
 assert.equal(overview().score,r.score);
-assert.equal(overview().events.length,22);
 assert.equal(milestones(jamie,jamie.goal,end).hits.length,2);
 const raw='I checked the AI output against the original records, recalculated the totals and documented the remaining uncertainty.';
 assert.deepEqual(scores(raw),[null,null,5,null,null]);
-const added={id:'new',day:end,logged:end+'T01:00:00Z',raw,matches:rateWork(raw)};
+const added={id:'new',day:end,logged:end+'T01:00:00Z',raw,matches:rateWork(raw),courseId:'class-7-0'};
 jamie.projects.push(added);
 const after=overview();
-assert.deepEqual(after.people.map(x=>x.score),[4,2.8,4.4,3,5]);
-checkNear(after.score,3.84);
+assert.deepEqual(after.people.map(x=>x.score),[4.2,2.6,4.2,3.2,3.4]);
+checkNear(after.score,3.52);
 assert.equal(after.projectScore,r.projectScore);
 assert.equal(after.events.at(-1).owner,jamie.id);
-assert.equal(summary(profiles,start,'2026-12-14').score,r.score);
+assert.equal(summary(profiles,start,'2026-12-18').score,r.score);
 assert.equal(milestones(jamie,jamie.goal,end).hits.length,3);
 added.history=[structuredClone(added)];
 added.logged=end+'T05:00:00Z';
 added.matches[2].score=4;
 assert.equal(overview().score,r.score);
-assert.equal(overview().events.length,24);
+assert.equal(overview().events.length,29);
 assert.equal(milestones(jamie,jamie.goal,end).hits.length,3);
 const same=summary(profiles,end,end);
 assert.equal(same.improvement,null);
 assert.equal(trendFor(same,-1).length,1);
 assert.equal(trendFor(same,-1)[0].n,5);
 assert.equal(trendFor(same,-2)[0].n,0);
-assert.equal(summary(profiles,'2026-10-01','2026-10-31').score,null);
 assert.equal(summary([{id:1,projects:[added]}],start,end).covered.length,0);
-assert.equal(dateKey(new Date('2026-12-18T17:00:00Z')),end);
-console.log('Academy tests passed. 5 profiles, 22 assessments, 3.80/5, +1.68 matched growth, 2.91 project mean. Checked courses, partial evidence, owner isolation, review history, dates and goals.');
+const old=structuredClone(profiles);
+old[0].courses.push({id:'class-7-0',title:'Previous demo course',day:start});
+const migrated=upgradeDemo({profiles:old,active:12,drafts:{},legacy:[]});
+assert.equal(migrated.active,12);
+assert.equal(migrated.profiles[0].projects.length,8);
+assert(migrated.profiles[0].courses.some(c=>c.id==='test'));
+assert(migrated.profiles[0].courses.find(c=>c.id==='class-7-0').archived);
+assert.deepEqual(upgradeDemo(migrated),migrated);
+assert.equal(summary(migrated.profiles,start,end).events.length,29);
+console.log('Passed 5 profiles, 27 distinct projects, 135 unique excerpts, 15 linked interventions, 3.48/5, +0.56, 86/27 project mean. Checked sensitivity, spacing, review status, missing values, date filters, ownership, goals and upgrades.');
+`)
+
+// Independent cross-check directly against the source level strings for every inclusive day range.
+eval(['analytics','academy'].map(name=>fs.readFileSync('dist/'+name+'.js','utf8')).join('\n')+`
+const people=academy.map(makeProfile);
+const avg=a=>a.length?a.reduce((sum,v)=>sum+v,0)/a.length:null;
+const close=(a,b)=>a===null||b===null?assert.equal(a,b):assert(Math.abs(a-b)<1e-10);
+const level=p=>avg([...p[2]].map(Number));
+let windows=0;
+for(let left=0;left<=48;left++)for(let right=left;right<=48;right++){
+ const from=asDay(left),to=asDay(right),actual=summary(people,from,to),current=[],changes=[],all=[];
+ academy.forEach((bio,i)=>{
+  const data=bio.samples.filter(p=>p[0]<=right),inRange=data.filter(p=>p[0]>=left);
+  if(data.length)current.push(level(data.at(-1)));
+  if(inRange.length>=2)changes.push(level(inRange.at(-1))-level(inRange[0]));
+  all.push(...inRange.map(level));
+  const last=inRange.at(-1),eligible=inRange.slice(2,-1).filter(p=>last[0]-p[0]>=7);
+  const check=practical(actual.people[i]);
+  if(!eligible.length)assert.equal(check.key,'short');
+  else{
+   const pair=[eligible.at(-1),last];
+   const base=avg(inRange.slice(0,2).map(level));
+   const basePillars=[0,1,2,3,4].map(j=>(+inRange[0][2][j]+ +inRange[1][2][j])/2);
+   const meets=sign=>pair.every(p=>Math.round(10*sign*(level(p)-base))>=6)&&
+    basePillars.filter((v,j)=>pair.every(p=>sign*(Number(p[2][j])-v)>=1)).length>=2;
+   const expected=meets(1)?'gain':meets(-1)?'loss':Math.abs(level(last)-base)<1e-9?'flat':'small';
+   assert.equal(check.key,expected);
+  }
+ });
+ close(actual.score,avg(current));
+ close(actual.improvement,avg(changes));
+ close(actual.projectScore,avg(all));
+ assert.equal(actual.events.length,all.length);
+ windows++;
+}
+assert.equal(windows,1225);
+console.log('Passed all '+windows+' inclusive date windows and 6,125 learner classifications.');
 `)

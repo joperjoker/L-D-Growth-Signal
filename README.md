@@ -2,7 +2,7 @@
 
 [Open the AI academy](https://growth-signal.medthilda-teo-qing-c.chatgpt.site) · [System dashboard](https://growth-signal.medthilda-teo-qing-c.chatgpt.site/#system)
 
-Five fictional colleagues with one to fifteen years in the organisation demonstrate AI skills through 22 dated projects. Their roles, transitions, work, goals and support plans differ. The original six-week writing study in `dist/framework.html` uses a separate cohort of 40 and never enters the academy figures.
+Five fictional colleagues with one to fifteen years in the organisation demonstrate AI skills through 27 dated projects and 15 course interventions. Their roles, transitions, work, goals and support plans differ. The original six-week writing study in `dist/framework.html` uses a separate cohort of 40 and never enters the academy figures.
 
 ## Run locally
 
@@ -30,9 +30,19 @@ The illustrative rubric gives equal weight to AI task selection, prompting and c
 
 - Every assessment has an effective date in Singapore and a separate timestamp. For each pillar, the most recent supported rating through the end date counts. Same-day ties use the latest timestamp. Courses and self-reported practice indicators carry no points.
 - A profile mean requires all five pillars. Partial projects update only supported pillars. Reports include provisional work on save. The dashboard shows coverage, and the records and CSV identify status and assessment method.
-- The organisation score averages complete profiles once each. The initial scores are 3.8, 2.8, 4.4, 3.0 and 5.0, giving **3.80/5**. Two learners meet the target across all five pillars.
-- Matched growth is the average of each eligible person's change between the first and last assessment dates within the filter. Both daily snapshots must be complete. Initial matched growth is **+1.68**. A trend point instead averages all eligible people as of that day, so its coverage can change.
-- The project mean counts every complete assessment in the filter, including reassessments. The initial total is 64 across 22 assessments, or **2.91/5**. The intervention table compares nearby complete projects before and after a course. This cannot establish causation.
+- The organisation score averages complete profiles once each. The initial scores are 4.0, 2.6, 4.2, 3.2 and 3.4, giving **3.48/5**. Two learners meet the target across all five pillars.
+- Matched growth is the average of each eligible person's change between the first and last assessment dates within the filter. Both daily snapshots must be complete. Initial matched growth is **+0.56**. A trend point instead averages all eligible people as of that day, so its coverage can change.
+- The project mean counts every complete assessment in the filter, including reassessments. The initial total is 86 across 27 assessments, or **3.19/5**. For each course in the filter, compare the target pillar on the last complete earlier project with the first different, explicitly linked complete project after the course through the end date. The earlier project may predate the filter. Courses without a target use project means. This cannot establish causation.
+
+## Practical significance
+
+The decision is independent of attendance and the raw first-to-last change. Each project uses its latest version within the filter. Complete, reviewed projects must belong to the same task family with comparable difficulty and assistance. The seeded records simulate that judgement. For new submissions, reviewers must explicitly confirm comparability. On a shared date, only the latest eligible project enters the comparison.
+
+The first two eligible dates form the baseline. Check 2 uses the latest date. Check 1 uses the latest remaining post-baseline date at least seven days earlier. Without four suitable dates, show insufficient evidence. A gain or decline requires at least 0.6 points in the same direction at both checks and at least one full level on two of the same pillars each time. Three one-level movements across five equally weighted pillars yield 0.6. Use integer tenths to avoid boundary errors. No net change compares the latest check with baseline. Other results fall below the threshold.
+
+The sensitivity table varies the threshold with the same data. At 0.6, Jamie and Riley show sustained gains, Morgan returns to baseline, Taylor improves below threshold and Casey shows sustained decline. At 0.8 only Jamie meets the rule. This is a transparent coaching heuristic with synthetic examples. Statistical significance, rater agreement, actual task equivalence and causal impact remain untested.
+
+Design references include [CDC guidance on learning transfer](https://www.cdc.gov/training-development/php/about/evaluate-training-measuring-effectiveness.html), [ETS on comparability](https://www.ets.org/Media/Research/pdf/psychometric_considerations_white_paper.pdf), [ETS scoring practices](https://www.ets.org/pdfs/about/cr_best_practices.pdf) and the [ASA statement on statistical significance](https://www.amstat.org/Asa/Files/pdfs/p-valuestatement.pdf). The thresholds are local design choices. In deployment, agree a meaningful difference with role owners, double-score samples, resolve disagreement and validate on new tasks.
 
 ## Scope
 
