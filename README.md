@@ -24,6 +24,8 @@ Open [the workspace](http://localhost:8080) in a modern browser. The site runs w
 
 ## Navigation and reports
 
+[Framework](https://growth-signal.medthilda-teo-qing-c.chatgpt.site/#framework) explains evidence, ARC, the five AI pillars, scoring, sustained change, academy decisions and research limits. Its worked example uses the original profiles, independent of local entries. Follow a help link from a dashboard and use the return link to resume with the same dates and trend measure. On System, open **Explore the evidence** sections to inspect learners, change and course follow-up. Portfolio keeps scores and activity below the work comparison.
+
 The 14- and 30-day presets end at the demo reporting date of 20 December 2026 or the latest dated academy entry, whichever is later. Custom dates are inclusive in Singapore time. Growth, Portfolio and System use the same period. The review queue always shows outstanding requests across dates.
 
 The workforce table becomes a set of labelled learner cards on narrower screens. Select a score to inspect its source. Tab into a trend once, then use the left and right arrows, Home or End to move between dates. Enter opens that day’s reviews. Data table offers the same values as text.

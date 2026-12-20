@@ -241,6 +241,7 @@ document.addEventListener('click',e=>{
  case 'newCourse':startFlow(true);break;
  case 'editCourse':startFlow(true,null,true);break;
  case 'jamie':guidedStart();break;
+ case 'dismissIntro':guided=false;showIntro=false;render();$('main').focus({preventScroll:true});scrollTo(0,0);break;
  case 'receipts':receipts();break;
  case 'quick':quickLog();break;
  case 'discardQuick':delete state.drafts['quick:'+course.id];save();editor.close();break;
@@ -271,11 +272,11 @@ document.addEventListener('click',e=>{
  case 'back':readSecond();inputFlow();draft();break;
  case 'finish':case 'submit':complete(act==='submit');break;
  case 'profiles':profiles();break;
- case 'person':guided=false;state.active=Number(key);dimension=-1;editor.close();save();go('learner');break;
+ case 'person':guided=false;showIntro=false;state.active=Number(key);dimension=-1;editor.close();save();go('learner');break;
  case 'bio':showProfile(state.profiles.find(p=>p.id===Number(key)));break;
  case 'detail':details(key);break;
  case 'related':quickLog(key);break;
- case 'method':method();break;
+
  case 'rules':ruleInfo();break;
  case 'signal':inspectSignal(+key);break;
  case 'classInfo':details(el.dataset.action.split(':')[2],state.profiles.find(p=>p.id===+key));break;
@@ -301,8 +302,15 @@ document.addEventListener('click',e=>{
  case 'confirm':case 'return':case 'send':decision(act,key);break;
  case 'savePrefs':state.large=$('large').checked;state.contrast=$('contrast').checked;state.ai=$('ai').checked;save();editor.close();render();break;
  case 'reset':modal('Clear local entries?','<p>This removes your added courses, projects, reviews and drafts in this browser. The synthetic example remains.</p>',button('Cancel','close')+button('Clear entries','clear','primary'));break;
- case 'clear':readFailed=false;state=fresh();guided=false;range='all';dimension=-1;save();try{localStorage.removeItem('growthsignal.v2')}catch{};editor.close();render();break;
+ case 'clear':readFailed=false;state=fresh();guided=false;showIntro=true;range='all';dimension=-1;save();try{localStorage.removeItem('growthsignal.v2')}catch{};editor.close();render();break;
  case 'close':editor.close();break;
  }
 });
+window.addEventListener('hashchange',switchView);
+document.addEventListener('click',revisitTopic);
 render();
+if(route==='framework'){
+ guidePosition();
+ const start=location.hash;
+ document.fonts?.ready.then(()=>{if(location.hash===start&&document.activeElement?.matches('.guideSection h2,#coursePairs summary'))guidePosition()})
+}

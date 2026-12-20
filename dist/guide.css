@@ -1,0 +1,117 @@
+/* The Framework is a reference page. Workspace views show results and actions. */
+#tabs a:last-child{gap:6px}
+#tabs a:last-child svg{color:var(--blue)}
+.introActions,.signalBrief,.signalOutcome,.signalBrief .actions{display:flex;align-items:center;gap:6px 20px;flex-wrap:wrap}
+.introActions{margin-top:22px}
+.introActions .linkBtn{color:#304c81;font-weight:500}
+.signalBrief{justify-content:space-between;gap:8px 24px}
+.signalBrief h3{font-size:1.08rem}
+.signalOutcome{margin-top:10px;gap:12px}
+.signalBrief .actions{justify-content:flex-start}
+.rollup .numbers{margin-top:10px}
+.rollup .numbers strong small{display:inline}
+.decision .decisionTitle{align-items:baseline;flex-wrap:wrap;gap:4px 16px}
+.decisionTitle h2{margin:0;flex:1 1 540px}
+.decision .pair{margin-top:10px}
+.decisionTitle .linkBtn{margin:0}
+.breakdownHead{margin:32px 0 12px;flex-wrap:wrap;gap:4px 16px}
+.breakdownHead h2{font-size:1.42rem}
+.breakdown.panel{padding:0 24px;margin:10px 0}
+.breakdown>summary,.guideFold>summary,.courseList summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:56px;padding:15px 0;color:var(--ink);font-size:1.04rem}
+.breakdown summary::-webkit-details-marker,.guideFold summary::-webkit-details-marker,.courseList summary::-webkit-details-marker{display:none}
+.breakdown>summary::after,.guideFold>summary::after,.courseList summary::after{content:'';width:8px;height:8px;flex:none;border:solid var(--blue);border-width:0 2px 2px 0;margin:0 5px 4px;transform:rotate(45deg)}
+.breakdown[open]>summary::after,.guideFold[open]>summary::after,.courseList details[open]>summary::after{transform:rotate(225deg);margin-block:4px 0}
+.breakdown>summary:hover,.guideFold>summary:hover,.courseList summary:hover{color:var(--blue)}
+.breakdown[open]{padding-bottom:18px}
+.breakdown[open]>summary{border-bottom:1px solid var(--line);margin-bottom:14px}
+.breakdown .row{flex-wrap:wrap;gap:4px 12px}
+.insightSummary{margin-top:18px}
+.insightSummary h3{font-size:1.08rem;margin-bottom:8px}
+.breakdown .wide{margin-top:14px}
+.breakdown .rollup,.breakdown .signalBrief{padding:0;box-shadow:none;border:0}
+.breakdown .signalBrief{border-top:1px solid var(--line);border-radius:0;padding-top:16px}
+.courseList.panel{padding-block:14px}
+.courseList summary{min-height:42px;color:#1747d8;font-size:.94rem;padding:8px 0}
+.guideHeading{margin:0 auto 24px;flex-wrap:wrap;gap:2px 12px;max-width:1100px}
+.guideHeading h1{font-size:clamp(2rem,3.3vw,2.5rem)}
+.guideLayout{display:grid;grid-template-columns:minmax(205px,245px) minmax(0,1fr);gap:clamp(22px,4vw,65px);margin:auto;max-width:1100px;align-items:start}
+.guideIndex{position:sticky;top:calc(var(--top) + 26px);display:grid;align-content:start;max-height:calc(100dvh - var(--top) - 50px);overflow:auto;padding:6px}
+.guideIndex .label{margin:4px 0 12px}
+.guideIndex a{display:flex;align-items:center;color:#263b5c;padding:10px 8px 10px 12px;min-height:44px;border-left:2px solid #ced9ef;text-decoration:none;font-size:.97rem}
+.guideIndex a:hover,.guideIndex a:focus-visible,.guideIndex a[aria-current]{color:var(--blue);background:#eaf1ff;border-color:currentColor}
+.guideBody{background:white;border:1px solid var(--line);border-radius:16px;padding:0 clamp(20px,3vw,42px);overflow-wrap:break-word}
+.guideSection{padding:36px 0}
+.guideSection+.guideSection,.guideEnd{border-top:1px solid var(--line)}
+.guideSection h2{font-size:clamp(1.45rem,2.2vw,1.85rem);letter-spacing:-.035em;margin:0 0 15px;scroll-margin-top:24px}
+#coursePairs summary:focus{scroll-margin-top:24px}
+.guideSection h2:focus{outline:none;color:#1744ba}
+.guideSection h3{font-size:1.18rem;margin:24px 0 8px}
+.guideSection p,.guideSection li,.guideTerms{line-height:1.64;color:var(--text)}
+.guideSection p{margin:0 0 13px}
+.guideSection p:last-child{margin:0}
+.guideSection b,.guideTerms dt{font-weight:700;color:var(--ink)}
+.guideTerms{display:grid;grid-template-columns:minmax(110px,24%) 1fr;column-gap:22px;row-gap:16px;margin:22px 0}
+.guideTerms dd{margin:0}
+.guideExample{margin:22px 0;background:#f1f5ff;border-left:3px solid var(--blue);border-radius:0 12px 12px 0;padding:20px 22px}
+.guideExample .label{margin-bottom:10px}
+.guideExample h3{margin:6px 0 10px}
+.guideExample blockquote{font:400 1.25rem/1.4 var(--serif);margin:14px 0;letter-spacing:-.018em}
+.guideFold{border-top:1px solid var(--line)}
+.guideFold[open]{padding-bottom:18px}
+.guideSection ol{padding-left:24px;margin:16px 0}
+.guideSection li{padding-left:4px;margin:0 0 9px}
+.guideSection li::marker{font-weight:bold;color:var(--blue)}
+.guideSection .tryThis{color:#243f81}
+.guideSection a,.guideEnd a{color:#1747d8;text-underline-offset:3px}
+.guideEnd{padding:18px 0;flex-wrap:wrap}
+.strong .guideIndex a,.strong .guideSection a{color:var(--blue)}
+@media(max-width:960px){
+ #tabs{justify-content:space-between;gap:6px}
+ #tabs a{min-width:0;justify-content:center}
+ .decision .decisionTitle h2{flex-basis:70%}
+}
+@media(max-width:790px){
+ .guideLayout{grid-template-columns:minmax(0,1fr);gap:18px}
+ .guideIndex{position:static;max-height:none;padding:0;grid-template-columns:1fr 1fr;gap:0 10px}
+ .guideIndex .label{grid-column:1/-1;margin-bottom:6px}
+ .guideIndex a{font-size:.92rem;padding:6px 8px 6px 10px}
+ .guideSection{padding:24px 0}
+ .guideTerms{display:block;margin:18px 0}
+ .guideTerms dt{margin:14px 0 2px}
+ .guideExample{padding:16px}
+ .breakdown.panel{padding-inline:16px}
+ .guideHeading{margin-bottom:14px}
+ .introActions{gap:6px 14px;justify-content:flex-start}
+ .decisionTitle h2{font-size:1.4rem}
+}
+@media(max-width:640px){
+ .introActions{margin-top:12px}
+ .introActions .linkBtn{width:100%;justify-content:center}
+ .welcome.banner:has(.introActions){padding-bottom:8px}
+ .headline .actions:has(.linkBtn){grid-template-columns:1fr 1fr}
+ .headline .actions:has(.linkBtn) .linkBtn{grid-column:1/-1;justify-content:flex-start}
+ .headline .actions:has(.linkBtn) button:last-child:nth-child(3){grid-column:auto}
+ .decision .decisionTitle{display:block}
+ .decision .pair{margin-top:6px}
+ .signalBrief .actions{gap:4px 14px}
+ .guideBody{padding-inline:16px}
+ .guideSection .guideFold summary,.breakdown>summary{font-size:1rem}
+ .guideHeading h1{font-size:1.8rem}
+ #tabs a{font-size:.89rem}
+ #tabs a svg{display:none}
+ .large #tabs a{font-size:.78rem}
+}
+@media(max-width:370px){
+ #tabs a{font-size:.84rem}
+ .large #tabs a{font-size:.70rem}
+ .guideIndex{grid-template-columns:1fr}
+}
+@media(max-height:540px){
+ .guideIndex{position:static;max-height:none}
+}
+@media print{
+ .workspace #page>.guideLayout{display:block!important}
+ .guideIndex,.guideEnd{display:none!important}
+ .guideBody{border:0;padding:0}
+ .guideSection h2{break-after:avoid}
+}

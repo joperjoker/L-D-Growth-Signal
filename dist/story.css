@@ -90,7 +90,7 @@ main :focus{scroll-margin-top:calc(var(--top) + 10px)}
 }
 @media print{
  body.workspace{background:white}
- body.workspace>*:not(main),.workspace main>*:not(#page),.workspace #page>*:not(.preview),.workspace .preview>*:not(#sheet){display:none!important}
+ body.workspace>*:not(main),.workspace main>*:not(#page),.workspace #page>*:not(.preview,.guideLayout),.workspace .preview>*:not(#sheet){display:none!important}
  .workspace main,.workspace #page,.workspace .preview,.workspace #sheet{width:100%;margin:0;padding:0;border:0;box-shadow:none;display:block}
  .workspace #sheet .samples{grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
  .workspace #sheet .samples article{padding:10px}

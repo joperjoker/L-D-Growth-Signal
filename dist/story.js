@@ -1,12 +1,10 @@
 'use strict';
-let guided=false;
+let guided=false,showIntro=true;
 const timeLabel=()=>displayDay(from)+' – '+displayDay(to);
 const exampleIntro=()=>`<section class="welcome banner"><canvas id="landscape" aria-hidden="true"></canvas>
 <div class="label">Workplace AI · Five learners</div>
 <p class="introTitle">A certificate records attendance.<br><em>A growth portfolio shows what someone can do.</em></p>
-<p>Follow Jamie from an AI-generated claim to a decision at work.</p>
-${button("See Jamie's example",'jamie','primary')}
-<div class="journey"><span><b>Growth</b> What changed</span><span><b>Portfolio</b> The work</span><span><b>System</b> What to do next</span></div></section>`;
+<div class="introActions">${button("See Jamie's example",'jamie','primary')}${button('Hide introduction','dismissIntro','linkBtn')}</div></section>`;
 function workRecord(x,p,label){
  return `<div><div class="label">${label} · ${displayDay(p.day)}</div><blockquote>${esc(p.raw.split('\n\nAI working notes')[0])}</blockquote>${button('Inspect '+label.toLowerCase(),evidenceAction(p),'linkBtn')}</div>`
 }
@@ -16,13 +14,13 @@ function arcStory(x){
  const check=x.checks.find(k=>k.project==='work-7-6');
  if(!base||!last)return `<article class="panel section"><h3>Jamie’s intake pilot</h3><p>The comparison needs both 2 November and 14 December 2026. The selected period is missing ${base?'the revision':last?'the baseline':'both samples'}.</p>${button('Show full example','jamie','outline')}</article>`;
  return `<article class="panel arc section" id="case" tabindex="-1">
- <div class="row"><div class="label">Jamie’s assignment · Intake pilot</div><span class="note">Reviewed work · Simulated reviewers</span></div>
+ <div class="row"><div class="label">Jamie’s assignment · Intake pilot</div>${button('Close example','dismissIntro','linkBtn')}</div>
  <h2>Should we expand the pilot?</h2><p>Jamie had to advise the planning team whether shorter waiting times justified a wider rollout.</p>
  ${workRecord(x,base,'Baseline')}
- <div class="arcNote"><div class="label">ARC · Assignments, relationships and courses</div>
+ <div class="arcNote"><div class="label">What changed the brief</div>
  ${note?`<p><b>${displayDay(note.day)} · Coaching from ${note.by}</b></p><blockquote>“${note.note}”</blockquote><p>Jamie added a calculation and a warning about lower demand to the next intake recommendation.</p>`:'<p>Coaching note outside this period.</p>'}
  ${aid?`<p>${displayDay(aid.day)} · ${button(aid.title,'detail:'+aid.id,'linkBtn')} supplied the reconciliation sheet Jamie used to check the figures.</p>`:'<p>Course outside this period.</p>'}
- <small>70-20-10 guides the design. Assignments give practice, colleagues improve it and courses support it. Feedback and attendance earn no points. This example cannot establish cause.</small></div>
+ <a class="linkBtn" href="#framework/arc">How ARC connects practice and coaching</a></div>
  <div class="label">Revision · ${displayDay(last.day)}</div>
  <blockquote>“${esc(last.matches[2].quote)}”</blockquote>
  <p>Jamie recommended keeping the pilot in one team. Output verification moved from <b>${base.matches[2].score} to ${last.matches[2].score} / 5</b>.</p>
@@ -44,7 +42,7 @@ function activityItems(t){
 function periodSummary(){
  const t=report.totals,n=report.people.length;
  const current=systemMode?'Academy score':'Reviewed score';
- return `<section class="panel rollup"><div class="row"><div class="label">Reviewed capability · ${timeLabel()}</div>${button('How scoring works','method','linkBtn')}</div>
+ return `<section class="panel rollup"><div class="row"><div class="label">Reviewed capability · ${timeLabel()}</div><a class="linkBtn" href="#framework/scoring">How scoring works</a></div>
  <div class="numbers">
  <div>${current}<strong>${value(report.score,systemMode?2:1)} <small>/ 5</small></strong><small>${systemMode?report.covered.length+' of '+n+' learners · All pillars':report.skills.filter(s=>s.count).length+' of 5 pillars reviewed'}</small></div>
  <div>${systemMode?'Matched growth':'First to last'}<strong>${signed(report.improvement,systemMode?2:1)} <small>points</small></strong><small>${systemMode?report.paired.length+' of '+n+' learners · Two complete dates':report.paired.length?displayDay(report.events[0].day,false)+' – '+displayDay(report.events.at(-1).day,false):'Needs two complete dates'}</small></div>
@@ -55,7 +53,7 @@ function periodSummary(){
  </ul>
  ${button('Inspect records','receipts','linkBtn')}
  </div>
- <p class="note">Only reviewed evidence affects scores. A dash means missing evidence. Workplace checks use a separate dated record.</p></section>`
+ ${report.covered.length<n||report.paired.length<n?'<p class="note">A dash means there is not enough reviewed evidence.</p>':''}</section>`
 }
 function receipts(){
  const content=report.people.map(x=>`<h3>${x.profile.title}</h3><p>${countText(x.courses.length,'course')} · ${countText(x.notes.length,'coaching note')} · ${countText(x.activity.length,'project')} · ${countText(x.period.length,'review')}</p>
@@ -65,15 +63,14 @@ function receipts(){
 }
 function callToAction(){
  const step=nextStep(report);
- const focus=step.i;
- return `<article class="panel decision"><div class="label">Academy recommendation · ${timeLabel()}</div><h2>${step.title}</h2>
- <div class="pair"><div><h3>Why this matters</h3><p>${step.why}</p>
- <div class="peopleLinks">${step.below?.map(x=>button(x.profile.title+' · '+value(x.scores[focus]),'history:'+x.profile.id+':'+focus,'linkBtn')).join('')||''}</div></div>
- <div class="followup"><h3>Next check</h3><p>${step.check}</p></div></div>
- ${focus===2&&report.people[0].period.some(p=>p.root==='work-7-6')?'<p class="note">Use Jamie’s intake brief as a worked example. Ask reviewers to trace the change from 30% to 20% before discussing the decision.</p>':''}</article>`
+ const links=(step.below||[]).map(x=>button(x.profile.title+' · '+value(x.scores[step.i]),'history:'+x.profile.id+':'+step.i,'linkBtn')).join('');
+ return `<article class="panel decision"><div class="row decisionTitle"><h2>${step.title}</h2><a class="linkBtn" href="#framework/decisions">How we prioritise</a></div>
+ <div class="pair"><div><h3>Evidence</h3><p>${step.why}</p>
+ ${links?`<div class="peopleLinks">${links}</div>`:''}</div>
+ <div class="followup"><h3>Next check</h3><p>${step.check}</p></div></div></article>`
 }
 function guidedStart(){
- state.active=7;range='all';dimension=-1;guided=true;save();render();
+ state.active=7;range='all';dimension=-1;guided=true;showIntro=false;save();render();
  const target=$('case');if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'start'})}
 }
 function printSheet(x,pair){
@@ -95,16 +92,8 @@ function portfolio(){
  $('page').innerHTML=calendar()+
  (pair.length?`<section class="preview"><div class="row"><div><h2>Print preview</h2><p class="note">Only this reviewed pair prints. Local text, notes and files stay private.</p></div>${button('Print or save PDF','print','outline','print')}</div>${printSheet(x,pair)}
  <div class="actions">${pair.map((p,i)=>button(i?'Inspect later evidence':'Inspect earlier evidence',evidenceAction(p),'linkBtn')).join('')}</div></section>`:
- `<article class="panel section"><h2>No comparable pair in this period</h2><p>Two distinct, fully reviewed, comparable projects on separate dates are required. Unreviewed work stays in the log.</p>${range!=='all'?button('Show all dates','range:all'):''}</article>`)+`<div class="nextView"><a class="linkBtn" href="#learner">Back to Growth</a><a class="primary" href="#system">See what to do next in System</a></div>`+periodSummary()+signalCard(x)+logPanel(false);
+ `<article class="panel section"><h2>No comparable pair in this period</h2><p>Two distinct, fully reviewed, comparable projects on separate dates are required. Unreviewed work stays in the log.</p>${range!=='all'?button('Show all dates','range:all'):''}</article>`)+`<div class="nextView"><a class="linkBtn" href="#learner">Back to Growth</a><a class="primary" href="#system">See what to do next in System</a></div>` +`<details class="panel breakdown" id="portfolioActivity"><summary>Scores and activity for this period</summary>${periodSummary()}${signalCard(x)}</details>`+logPanel(false);
 }
-function method(){
- modal('How scoring works',`<p>${timeLabel()} · Singapore calendar days, inclusive. Presets end on 20 Dec 2026 or the most recent academy record, whichever is later. Choose Custom to set your own dates.</p>
- <h3>Reviewed capability</h3><p>Each pillar uses its latest exact, supported review in the period. A new partial review changes only the pillars it covers. A learner mean requires all five. The academy score weights each complete learner once.</p>
- <h3>Matched growth</h3><p>Subtract the first reviewed daily profile from the last for each learner with two distinct dates and complete profiles at both ends. Average those changes. The chart can include a different number of contributors on different days.</p>
- <h3>Activity and workplace use</h3><p>Courses, coaching, self-assessments and pending submissions earn no points. Count each project once in the period, including work awaiting review. Each review is a separate dated assessment. Workplace checks count dated third-party records separately from ratings and self-reports. All reviewers are simulated.</p>
- <p>The portfolio uses two comparable reviews. The sustained change rule needs four. Neither establishes cause or statistical significance.</p>`,button('Sustained change rule','rules')+button('View AI rubric','rubric','primary'))
-}
-
 function quickLog(linked){
  const key='quick:'+course.id;
  const existing=state.drafts[key];

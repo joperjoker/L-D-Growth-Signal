@@ -1,15 +1,8 @@
 'use strict';
-const ruleCopy=`<p><b>Sustained change under the demo rule</b> is a coaching judgement. Statistical significance is untested. These fictional projects cannot establish a course effect.</p>
-<h3>Compare like work</h3><p>Use the latest version of each project within the period. Include only complete reviews of comparable work. If several qualify on one day, keep the last one. Each project counts once.</p>
-<h3>Check that change lasts</h3><p>Average the first two eligible projects. Use the newest project as check 2. For check 1 take the most recent project after the baseline and at least seven days before check 2. Compare both separately with the baseline. With fewer than four dates or too little time, evidence is insufficient.</p>
-<p>For a sustained gain, both checks must rise by at least 0.6 out of 5 and the same two or more pillars must each rise by a full level on both checks. A sustained decline uses the reverse rule. A final score equal to baseline means no net change. Other results fall below the threshold.</p>
-<h3>Why 0.6?</h3><p>Across five equally weighted pillars, three one-level steps change the mean by 0.6. Requiring breadth limits the influence of a single skill. Averaging rubric levels assumes equal spacing for illustration.</p>
-<p>First-to-last growth uses reviewed daily profiles. This check uses four reviewed samples. Reaching level 4 on every pillar is a separate proficiency target.</p>
-<h3>Before a real rollout</h3><p>Agree a minimum useful change with role owners. Ask assessors to score shared samples independently, reconcile disagreements against benchmark examples and test the rule on unseen tasks. Check again when working conditions change.</p>`;
 const evidenceAction=p=>'profileRecord:'+p.owner+':'+Date.parse(p.logged)+':'+p.root;
 const chip=s=>`<span class="signalTag ${s.key}">${signalLabels[s.key]}</span>`;
 function ruleInfo(){
- modal('How the rule works',ruleCopy+`<h3>Threshold sensitivity</h3><p>Same people and dates, varying only the size threshold. The dashboard uses 0.6.</p>`+
+ modal('Compare thresholds',`<p>Same people and dates, varying only the size of the change. The demo uses 0.6.</p>`+
  table(['Minimum shift','Gains','Declines','Below or flat','Insufficient'],[4,6,8].map(k=>{
   const all=report.people.map(x=>practical(x,k).key);
   const n=(...keys)=>all.filter(key=>keys.includes(key)).length;
@@ -18,22 +11,24 @@ function ruleInfo(){
 }
 function signalCard(x){
  const s=practical(x);
- return `<article class="panel section practical"><div class="row"><div class="label">Sustained change under the demo rule · ${s.n} eligible dates</div>${button('How the rule works','rules','linkBtn')}</div>
- <div class="changeLine">${chip(s)}${s.rows?`<strong>${value(s.start)} baseline</strong><span>Follow-ups &nbsp; ${value(projectMean(s.rows[2]))} &amp; ${value(projectMean(s.rows[3]))}</span>`:''}</div>
- <p>${s.reason}</p><p class="note">Only comparable reviews count here. Profile scores include other reviewed work. Statistical significance is untested.</p>${button('Inspect comparison','signal:'+x.profile.id,'linkBtn')}</article>`
+ return `<article class="panel section signalBrief"><div><h3>Sustained change under the demo rule</h3>
+ <div class="signalOutcome">${chip(s)}<span class="note">${countText(s.n,'eligible date')}</span></div></div>
+ <div class="actions">${button('Inspect comparison','signal:'+x.profile.id,'linkBtn')}
+ <a href="#framework/change" class="linkBtn">How the rule works</a></div></article>`
 }
 function signalTeam(){
  const results=report.people.map(x=>practical(x));
  const count=(...keys)=>results.filter(s=>keys.includes(s.key)).length;
- return `<article class="panel section practical"><div class="row"><h3>Sustained change under the demo rule</h3>${button('How the rule works','rules','linkBtn')}</div>
- <p class="muted">The baseline averages two comparable projects. Both later checks require a complete review. Select a row to see the work and any exclusions.</p>
+ return `<details id="byChange" class="panel breakdown">
+ <summary>Sustained change under the demo rule</summary>
+ <div class="row"><p>Choose a learner to inspect the work.</p><a href="#framework/change" class="linkBtn">How the rule works</a></div>
  <div class="signalStats">${[[count('gain'),'Sustained gain'],[count('flat','small'),'Below threshold or flat'],[count('loss'),'Sustained decline'],[count('short'),'Insufficient evidence']].map(([n,t])=>`<div><strong>${n}</strong>${t}</div>`).join('')}</div>
  <div class="checkLine checkHead" aria-hidden="true"><span>Learner</span><span>Baseline</span><span>Check 1</span><span>Check 2</span><span>Result</span></div>
  ${report.people.map((x,i)=>{
   const s=results[i],vals=s.rows?[s.start,...s.rows.slice(2).map(projectMean)]:[null,null,null];
   return `<button class="checkLine" data-action="signal:${x.profile.id}"><b>${x.profile.title}</b>${vals.map((n,j)=>`<span><small>${['Baseline','Check 1','Check 2'][j]}</small>${value(n)}</span>`).join('')}${chip(s)}</button>`
  }).join('')}
- <p class="note">Both checks must change by at least 0.6 in the same direction, including a full level on at least two common pillars. Statistical significance is untested.</p></article>`
+ <div class="row"><small>Illustrative coaching rule. Statistical significance is untested.</small>${button('Compare thresholds','rules','linkBtn')}</div></details>`
 }
 function inspectSignal(id){
  const person=report.people.find(x=>x.profile.id===id),s=practical(person);
@@ -49,7 +44,7 @@ function inspectSignal(id){
  modal(person.profile.title+' · Sustained change under the demo rule',`<p>${profileBio(person.profile).series}</p>${chip(s)}<p>${s.reason}</p>${detail}<h3>Project evidence</h3>
  ${samples||'<p>No eligible projects in this period.</p>'}<p>${s.n} eligible dates from ${person.log.length} recorded versions. Only distinct, comparable, fully reviewed projects qualify. Check 1 is the most recent eligible project after baseline at least seven days before check 2.</p>
  ${skipped?`<details><summary>Why other records were excluded (${others.length})</summary>${skipped}</details>`:''}
- <p>Statistical significance is untested. Review working conditions with the learner before acting.</p>`,button('How the rule works','rules')+button('View profile','bio:'+id,'primary'))
+ <p>Statistical significance is untested. Review working conditions with the learner before acting.</p>`,button('Compare thresholds','rules')+button('View profile','bio:'+id,'primary'))
 }
 function projectContext(p){
  if(!p.seed)return '';

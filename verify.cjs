@@ -323,3 +323,42 @@ const legendRules=fs.readFileSync('dist/style.css','utf8').split('\n').filter(li
 assert(legendRules.length>0&&legendRules.every(line=>line.includes('.participation table.counts ')));
 assert(!fs.readFileSync('dist/story.css','utf8').includes('.counts'));
 console.log('Passed activity labels, plurals, blank periods and separation from study legend styles.');
+
+eval(['engine','analytics','academy','story','guide'].map(name=>fs.readFileSync('dist/'+name+'.js','utf8')).join('\n')+`
+const value=(n,d=1)=>n.toFixed(d),signed=(n,d=1)=>(n>0?'+':'')+value(n,d);
+const html=guideContent();
+assert(guideRoute('#framework')&&guideRoute('#framework/scoring')&&!guideRoute('#system'));
+for(const [topic] of guideTopics)assert.equal(html.split('id="topic-'+topic+'"').length,2);
+for(const criterion of criteria)assert(html.includes(criterion));
+for(const term of ['I recalculated','coursePairs','3.48','+0.56','+0.20','1 of 5','70-20-10','17.5%','4.9%','38 percentage point gap','framework.html'])assert(html.includes(term),term);
+assert(!/undefined|NaN/.test(html));
+console.log('Framework topics, rubric, reporting windows and source context verified.');
+`);
+
+// Load scripts separately in document order to catch missing navigation handlers.
+{
+ const vm=require('node:vm');
+ const noop=()=>{},element=()=>({addEventListener:noop,focus:noop,scrollIntoView:noop,classList:{toggle:noop}});
+ const nodes=Object.fromEntries(['editor','prefs','storage','tabs','main','page','heading','topic-scoring'].map(id=>[id,element()]));
+ const listeners={},location={hash:'#system'};
+ const context=vm.createContext({location,matchMedia:()=>({matches:false}),scrollTo:noop,scrollY:0,localStorage:{getItem:()=>null},
+  document:{body:element(),documentElement:element(),querySelectorAll:()=>[],querySelector:element,
+   addEventListener:noop,getElementById:id=>nodes[id]||null},
+  window:{addEventListener:(event,handler)=>{listeners[event]=handler}},
+  ResizeObserver:class{disconnect(){}}
+ });
+ const index=fs.readFileSync('dist/index.html','utf8');
+ for(const [,name] of index.matchAll(/<script defer src="([^"?]+)/g)){
+  vm.runInContext(fs.readFileSync('dist/'+name,'utf8'),context,{filename:name});
+ }
+ assert.match(nodes.page.innerHTML,/How we prioritise/);
+ vm.runInContext("range='14';dimension=2;render()",context);
+ const before=nodes.page.innerHTML;
+ assert.match(before,/\+0\.20/);
+ location.hash='#framework/scoring';listeners.hashchange();
+ assert.match(nodes.page.innerHTML,/Back to System/);
+ assert.match(nodes.page.innerHTML,/How scoring works/);
+ location.hash='#system';listeners.hashchange();
+ assert.equal(nodes.page.innerHTML,before);
+ console.log('Workspace boot, Framework navigation and filtered System return passed.');
+}

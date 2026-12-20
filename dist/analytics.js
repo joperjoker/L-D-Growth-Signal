@@ -207,11 +207,11 @@ function nextStep(r){
  const recommendations=[
   ['Practise setting limits on AI decisions','Look for a success criterion and a decision reserved for a person.'],
   ['Run a short prompt revision exercise','Check the first failed example and the revised instruction.'],
-  ['Pair reviewers to check AI figures against the source','Ask each learner to show the original figures, recalculate the claim and record the correction.'],
+  ['Pair reviewers to check AI figures against the source','Ask for the source figures and a corrected calculation.'],
   ['Rehearse a safe handover','Look for redaction and a named person responsible for releasing the work.'],
   ['Compare the new workflow with an earlier one','Check one before-and-after measure and record any rework.']
  ];
- return {title:recommendations[i][0],why:below.length+' of '+weak.count+' reviewed learners '+(below.length===1?'is':'are')+' below level 4 for '+weak.name.toLowerCase()+'.',check:recommendations[i][1]+' Review two comparable projects at least seven days apart, aiming for level 4 on both.',i,below}
+ return {title:recommendations[i][0],why:below.length+' of '+weak.count+' reviewed learners '+(below.length===1?'is':'are')+' below level 4 for '+(i===0?'AI task selection':weak.name.toLowerCase())+'.',check:recommendations[i][1]+' Look for level 4 on two comparable projects at least a week apart.',i,below}
 }
 function exportRows(r){
  const rows=[['Window start SGT','Window end SGT','Unit','Learner ID','Project ID','Date SGT','Status','Mean /5','Matched change (points)',...criteria,'Course ID','Workplace source','Contributors','Eligible roster','Logged UTC']];
