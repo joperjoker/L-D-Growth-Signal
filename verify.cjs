@@ -411,4 +411,43 @@ console.log('Framework topics, rubric, reporting windows and source context veri
  assert.equal(current(),snapshot);
  assert.equal(nodes.heading.innerHTML.split("data-action=\"jamie\"").length,2);
  console.log('Verified pair conditions, legacy records, table and CSV reconciliation, and isolated tour replay.');
+
+ // Exercise the actual quick-save and supervisor actions with a complete example.
+ // The same review would raise Morgan's score to 5 if it leaked into reporting.
+ let persisted;
+ const run=code=>vm.runInContext(code,context);
+ class ReviewDate extends Date{constructor(...args){super(...(args.length?args:['2026-12-20T05:00:00Z']))}}
+ Object.assign(context,{Date:ReviewDate,structuredClone,crypto:{randomUUID:()=>'trial-id'},setTimeout:noop,clearTimeout:noop});
+ context.localStorage.setItem=(_,data)=>{persisted=data};
+ nodes.editor.close=noop;
+ nodes.toast=element();
+ const sample=run('aiFollowup');
+ const fields={quickTitle:'Edited example',quickRaw:sample,quickQuote:sample,quickCoach:'Practice only',
+  quickDate:'2026-12-19',quickCourse:'',feedback:'Confirmed for practice',family:'shift',
+  difficulty:'standard',assistance:'independent',score0:'5',score1:'5',score2:'5',score3:'5',score4:'5'};
+ for(const [id,value] of Object.entries(fields))nodes[id]={value,checkValidity:()=>true};
+ nodes.verified={checked:true};
+ run("range='all';render();logMode='demo';logKey='demo:12'");
+ const metrics=()=>run(`JSON.stringify([periodBounds(state.profiles,'14','','','2099-01-01'),
+  ...[[course],state.profiles].map(group=>{
+   const result=summary(group,'2026-11-02','2099-01-01'),person=result.people.find(x=>x.profile.id===12);
+   return [toCSV(result),person.pair.map(p=>p.root),practical(person).rows.map(p=>p.root),milestones(course,course.goal,'2099-01-01').hits.length]
+  })])`);
+ const baseline=metrics(),initialState=run('JSON.stringify(state)');
+ run("quickSave();decision('send','trial-id');decision('confirm','trial-id')");
+ const trial=JSON.parse(persisted).profiles.find(p=>p.id===12).projects.find(p=>p.id==='trial-id');
+ assert.equal(trial.status,'Reviewed');
+ assert.equal(trial.demo,true);
+ assert.equal(trial.history[0].demo,true);
+ assert.equal(trial.comparison.verified,true);
+ context.persisted=persisted;
+ run('state=upgradeDemo(JSON.parse(persisted));render()');
+ assert.equal(metrics(),baseline);
+ assert.equal(run("comparisonKey(evidenceVersion(projects.find(p=>p.id==='trial-id'),12,'trial-id'))"),null);
+ // Control for the same complete project saved as personal evidence.
+ context.initialState=initialState;
+ run("state=JSON.parse(initialState);render();logMode='own';logKey='own:12';quickSave();decision('send','trial-id');decision('confirm','trial-id')");
+ assert.equal(run('report.score'),5);
+ assert.notEqual(metrics(),baseline);
+ console.log('Reviewed practice save, history and reload stay out of learner and academy metrics, comparisons and CSV.');
 }

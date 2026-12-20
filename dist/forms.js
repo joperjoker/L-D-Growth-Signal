@@ -65,6 +65,7 @@ function startFlow(b,original,edit=false,linked,explicitKey){
  flow={key,b,day:dateKey(),courseId:original?.courseId||'',previous:original?.id,raw:original?.raw||'',title:original?.title||'',files:original?.files||'',applied:original?.applied||false,quality:original?.quality||''};
 
  Object.assign(flow,state.drafts[key]);if(linked)flow.courseId=linked;
+ if(!b&&(original?.demo||flow.sourceKey?.startsWith('demo:')||key.startsWith(course.id+':entry:demo:')))flow.demo=true;
  if(flow.second&&flow.result)confirmFlow();else inputFlow()
 }
 function draft(){state.drafts[flow.key]=structuredClone(flow);save()}
@@ -103,13 +104,13 @@ function inputFlow(){
  const b=flow.b,t=++token,original=projects.find(p=>p.id===flow.previous);
  flow.second=false;
  modal(b?'Add course':original?'Revise project':projects.length?'Log project':'Log baseline',`
- <p><b>${esc(identity(course))}</b><br>${b?'Log a learning intervention. Course attendance leaves scores unchanged.':'Describe where you used AI, what you asked it to do, what you verified, how you managed risk and what changed.'}</p>
+ <p><b>${esc(identity(course))}</b><br>${flow.demo?'Practice only · Excluded from scores and exports.<br>':''}${b?'Log a learning intervention. Course attendance leaves scores unchanged.':'Describe where you used AI, what you asked it to do, what you verified, how you managed risk and what changed.'}</p>
  <div class="row dateFields"><label class="field">${b?'Course date':'Assessment date'}<input id="day" type="date" min="2000-01-01" max="${dateKey()}" value="${flow.day}"></label>
  ${b?'':`<label class="field">Related course (optional)<select id="related"><option value="">Independent project</option>${course.courses.filter(c=>!c.archived||c.id===flow.courseId).map(c=>`<option value="${c.id}" ${flow.courseId===c.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label>`}</div>
  ${original?`<p class="insight">Reviewer feedback · ${esc(original.feedback)}</p>`:''}
  ${field('name',b?'Course title (optional)':'Project title (optional)',flow.title)}
  <label class="upload">${icon('folder',24)}<span><b>Choose files or drop them here</b><small>PDF, DOCX, PPTX, TXT, MD or CSV · 8 MB per file</small></span><input type="file" multiple accept=".txt,.pdf,.md,.csv,.docx,.pptx" id="files"></label><p class="note" id="fileMsg" role="status">${esc(flow.files)}</p>
- <div class="row inline"><b>${b?'Course text':'Work sample'}</b>${flow.personal?'':button('Use example','example','linkBtn')}</div>
+ <div class="row inline"><b>${b?'Course text':'Work sample'}</b>${flow.personal||(original&&!original.demo)?'':button('Use example','example','linkBtn')}</div>
  <textarea id="raw" rows="5" maxlength="60000" aria-label="${b?'Course text':'Work sample'}" placeholder="${b?'Paste your objectives, outline and materials…':'Paste your project or an extract here…'}">${esc(flow.raw)}</textarea>
  ${b?'':`<div class="row practiceFields">${check('applied','I used this at work (self-report)',flow.applied)}<label>Practice quality <select id="quality"><option value="">Unrated</option>${[1,2,3,4,5].map(n=>`<option value="${n}" ${flow.quality==n?'selected':''}>${n} / 5</option>`).join('')}</select></label></div>`}
  <p class="note" id="analysisStatus" role="status">Checking analysis mode…</p><p class="note">Use anonymised examples. Drafts and extracted text stay in this browser.</p>`,
@@ -188,7 +189,7 @@ function complete(submit=false){
    if(m.score!==flow.initial[i].score||m.quote!==flow.initial[i].quote)
     m.reason=m.score?'Learner rating · '+rubric[i][m.score-1]:'No rating recorded.'
   });
-  const p={id:previous?.id||uid(),coaching:previous?.coaching||flow.coaching||'',coachingDay:previous?.coachingDay||flow.day,title,raw:clean(flow.raw),files:flow.files,applied:flow.applied,quality:Number(flow.quality)||null,courseId:flow.courseId,day:flow.day,date:displayDay(flow.day),logged:new Date().toISOString(),method:flow.method+(flow.result.some((m,i)=>m.score!==flow.initial[i].score||m.quote!==flow.initial[i].quote)?' · Learner adjusted':''),matches:flow.result,initial:flow.initial,status:submit?'In review':'Self-assessed',history:previous?[...(previous.history||[]),{...previous,history:undefined}]:[]};
+  const p={id:previous?.id||uid(),demo:!!(previous?.demo||flow.demo),coaching:previous?.coaching||flow.coaching||'',coachingDay:previous?.coachingDay||flow.day,title,raw:clean(flow.raw),files:flow.files,applied:flow.applied,quality:Number(flow.quality)||null,courseId:flow.courseId,day:flow.day,date:displayDay(flow.day),logged:new Date().toISOString(),method:flow.method+(flow.result.some((m,i)=>m.score!==flow.initial[i].score||m.quote!==flow.initial[i].quote)?' · Learner adjusted':''),matches:flow.result,initial:flow.initial,status:submit?'In review':'Self-assessed',history:previous?[...(previous.history||[]),{...previous,history:undefined}]:[]};
   if(previous)projects[projects.indexOf(previous)]=p;else projects.push(p);
   projects.sort(chron)
  }
@@ -196,7 +197,7 @@ function complete(submit=false){
  toast((b?'Course logged. Scores unchanged.':submit?'Awaiting review. Reviewed scores are unchanged.':'Saved as self-assessed. Reviewed scores are unchanged.')+(storageOK?'':' Session only.'))
 }
 function reviewContext(p){
- if(!reviewed(p))return '';
+ if(p.demo||!reviewed(p))return '';
  if(!comparisonKey(p))return '<p class="note">Comparability not established. The supported ratings still count towards current capability.</p>';
  const c=p.comparison;
  const person=report.people.find(x=>x.profile.id===p.owner);
@@ -214,10 +215,10 @@ function reviewConditions(){
 function showProject(key,review=false,justSaved=false){
  const c=state.profiles.find(x=>x.projects.some(p=>p.id===key)),p=evidenceVersion(c.projects.find(t=>t.id===key),c.id,key);
  const actions=review&&p.status==='In review'?button('Request revision','return:'+key)+button('Confirm evidence','confirm:'+key,'primary'):review||p.seed?'':p.status==='Revision requested'?button('Revise project','revise:'+key,'primary'):p.status==='Self-assessed'?button('Edit assessment','editScores:'+key)+button('Submit for review','send:'+key,'primary'):'';
- modal(p.title,`${justSaved?`<p class="insight" role="status">${storageOK?'Self-assessment saved.':'Session only. Browser storage unavailable.'} Reviewed scores are unchanged. Submit below when ready.${p.day<from||p.day>to?' This entry is outside the selected dates. Choose All time to see it.':''}</p>`:''}<p>${esc(c.title)} · ${reviewed(p)?'Assessed':'Recorded'} ${displayDay(p.day)}<br>Logged ${sgTime(p.logged)}<br>${esc(c.courses.find(k=>k.id===p.courseId)?.title||'Independent project')}</p><div class="row"><b>${displayStatus(p)}</b><b>${reviewed(p)?'':'Provisional · '}${projectMean(p)==null?p.matches.filter(m=>m.score).length+' of 5 pillars':value(projectMean(p))+' / 5'}</b></div>
+ modal(p.title,`${justSaved?`<p class="insight" role="status">${storageOK?'Self-assessment saved.':'Session only. Browser storage unavailable.'} Reviewed scores are unchanged. Submit below when ready.${!p.demo&&(p.day<from||p.day>to)?' This entry is outside the selected dates. Choose All time to see it.':''}</p>`:''}<p>${esc(c.title)} · ${reviewed(p)?'Assessed':'Recorded'} ${displayDay(p.day)}<br>Logged ${sgTime(p.logged)}<br>${esc(c.courses.find(k=>k.id===p.courseId)?.title||'Independent project')}</p><div class="row"><b>${displayStatus(p)}</b><b>${reviewed(p)?'':'Provisional · '}${projectMean(p)==null?p.matches.filter(m=>m.score).length+' of 5 pillars':value(projectMean(p))+' / 5'}</b></div>
  <small>${esc(p.method)} · ${!p.seed&&p.applied?'Self-reported use':'No self-report'} · Practice quality ${p.quality||'—'}</small>
  ${p.feedback?`<p class="insight">${esc(p.seed?profileBio(c).feedback:p.feedback)}<small>${p.seed?esc(p.validator)+' · Synthetic':'Local review simulation'}</small></p>`:''}
- <p class="note">Reviewer identities are simulated. Only reviewed work contributes to scores.</p>
+ <p class="note">Reviewer identities are simulated. ${p.demo?'Practice example. Even after review, this work stays out of scores, comparisons and exports.':'Only reviewed work contributes to scores.'}</p>
  ${p.coaching?`<p>Coaching · ${esc(p.coaching)}</p>`:''}
  ${reviewContext(p)}${projectContext(p)}${rawPreview(p.raw,p.files)}${alignment(c.courses.find(k=>k.id===p.courseId),p.matches)}
  ${p.matches.map((m,i)=>`<section class="match"><div class="row"><b>${criteria[i]}</b>${review&&actions&&m.quote?scoreSelect(i,m):'<b>'+(m.score?m.score+' / 5':'Unassessed')+'</b>'}</div>
@@ -250,7 +251,7 @@ function decision(action,key){
   p.reviewedAt=new Date().toISOString();
   p.status=action==='confirm'?'Reviewed':'Revision requested';p.feedback=val('feedback')
  }
- save();editor.close();render();toast(action==='send'?'Submitted. Open System and select Review queue.':action==='confirm'?'Review saved. Supported ratings now count.':'Revision requested. Scores are unchanged.')
+ save();editor.close();render();toast(action==='send'?'Submitted. Open System and select Review queue.':action==='confirm'?(p.demo?'Practice review saved. Scores and exports are unchanged.':'Review saved. Supported ratings now count.'):'Revision requested. Scores are unchanged.')
 }
 editor.addEventListener('close',()=>{if(editor.open)return;++token;controller?.abort();editor.oninput=null;flow=null;restoreFocus()});
 $('prefs').onclick=$('storage').onclick=settings;
@@ -279,12 +280,13 @@ document.addEventListener('click',e=>{
  case 'newProject':chooseLog();break;
  case 'editScores':{
   const p=projects.find(p=>p.id===key);
-  flow={key:'scores'+key,day:dateKey(),courseId:p.courseId,b:false,previous:key,second:true,title:p.title,raw:p.raw,files:p.files,applied:p.applied,quality:p.quality,result:structuredClone(p.matches),initial:p.initial||structuredClone(p.matches),method:p.method,adjust:true};
+  flow={key:'scores'+key,demo:p.demo,day:dateKey(),courseId:p.courseId,b:false,previous:key,second:true,title:p.title,raw:p.raw,files:p.files,applied:p.applied,quality:p.quality,result:structuredClone(p.matches),initial:p.initial||structuredClone(p.matches),method:p.method,adjust:true};
   Object.assign(flow,state.drafts[flow.key]);confirmFlow();break;
  }
  case 'revise':startFlow(false,projects.find(p=>p.id===key));break;
  case 'discard':delete state.drafts[flow.key];save();editor.close();break;
  case 'example':{
+  if(!flow.b)flow.demo=true;
   const examples=flow.b?[sampleCourse]:[aiExample,aiFollowup];
   const raw=examples.find(s=>!projects.some(p=>p.raw===s))||examples[0];
   $('raw').value=raw;$('name').value=flow.b?'Reviewing AI-assisted decisions':raw===aiExample?'AI-assisted options review':'AI triage follow-up';

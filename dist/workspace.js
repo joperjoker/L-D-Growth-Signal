@@ -23,7 +23,10 @@ function migrate(old){
 let storageOK=true,state,readFailed=false;
 try{
  const stored=localStorage.getItem(storageKey),previous=localStorage.getItem('growthsignal.v2');
- state=stored?upgradeDemo(JSON.parse(stored)):previous?migrate(JSON.parse(previous)):fresh()
+ state=stored?upgradeDemo(JSON.parse(stored)):previous?migrate(JSON.parse(previous)):fresh();
+ for(const profile of state.profiles)for(const p of profile.projects){
+  if(!p.seed&&p.demo==null&&[p,...(p.history||[])].some(v=>v.demo||originalExample(v)))p.demo=true
+ }
 }catch{state=fresh();storageOK=false;readFailed=true}
 let course,projects,route,systemMode,toastTimer,dimension=-1,report;
 let range='all',from='',to='',customFrom='',customTo='';
@@ -146,14 +149,16 @@ function skills(){
 function projectRows(pairs,review=false){
  return pairs.map(([c,p])=>{
   const avg=projectMean(p),total=p.matches.filter(m=>m.score!=null).length;
-  return `<button class="projectRow" data-action="${review?'review:'+p.id:p.root&&projects.find(item=>item.id===p.root)?.logged!==p.logged?evidenceAction(p):'project:'+p.id}"><span class="paper">${icon('doc',22)}</span><span><b>${esc(p.title)}</b><small>${esc(review?c.title+' · ':'')}${displayDay(p.day)}${p.applied?' · Self-reported use':''}${p.history?.length?' · '+(p.history.length+1)+' versions':''}</small></span><span class="status ${reviewed(p)?'reviewed':'provisional'}">${displayStatus(p)}</span><span class="num">${reviewed(p)?value(avg):'—'}<small>${total}/5 pillars</small></span></button>`
+  return `<button class="projectRow" data-action="${review?'review:'+p.id:p.root&&projects.find(item=>item.id===p.root)?.logged!==p.logged?evidenceAction(p):'project:'+p.id}"><span class="paper">${icon('doc',22)}</span><span><b>${esc(p.title)}</b><small>${p.demo?'Practice example · ':''}${esc(review?c.title+' · ':'')}${displayDay(p.day)}${p.applied?' · Self-reported use':''}${p.history?.length?' · '+(p.history.length+1)+' versions':''}</small></span><span class="status ${reviewed(p)?'reviewed':'provisional'}">${displayStatus(p)}</span><span class="num">${reviewed(p)?value(avg):'—'}<small>${total}/5 pillars</small></span></button>`
  }).join('')
 }
 const periodProjects=()=>report.people[0].activity;
 function logPanel(short){
  const ordered=periodProjects().slice().reverse();
+ const practice=projects.filter(p=>p.demo).sort((a,b)=>chron(b,a));
  return `<article class="panel section"><div class="row"><h3>${short&&ordered.length>3?'Recent projects · 3 of '+ordered.length:'Projects · '+ordered.length}</h3>${short?'<a class="linkBtn" href="#portfolio">View Portfolio</a>':button('Download CSV','csv','tablebtn')}</div>
- ${projectRows((short?ordered.slice(0,3):ordered).map(p=>[course,p]))||'<p class="note">No projects in this period.</p>'}${short?'<a class="linkBtn" href="#projects">View project log</a>':''}</article>`;
+ ${projectRows((short?ordered.slice(0,3):ordered).map(p=>[course,p]))||'<p class="note">No projects in this period.</p>'}${short?'<a class="linkBtn" href="#projects">View project log</a>':''}
+ ${practice.length?`<details><summary>Practice examples · All dates (${practice.length})</summary><p class="note">Excluded from scores, comparisons and exports.</p>${projectRows(practice.map(p=>[course,p]))}</details>`:''}</article>`;
 }
 function coaching(){
  const p=periodProjects().findLast(p=>p.status==='Revision requested'&&projects.some(a=>a.id===p.id&&p.logged===a.logged));

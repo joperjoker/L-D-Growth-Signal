@@ -23,7 +23,10 @@ function evidenceVersion(version,owner,root){
  });
  return {...version,matches,owner,root,applied:version.seed?null:version.applied}
 }
-const historyOf=profile=>profile.projects.flatMap(p=>[...(p.history||[]),p].map(version=>evidenceVersion(version,profile.id,p.id))).sort(chron);
+// Learner-entered examples can be reviewed for practice. Keep the whole
+// project, including older versions, outside the reporting data set.
+const reportingProjects=profile=>profile.projects.filter(p=>!p.demo);
+const historyOf=profile=>reportingProjects(profile).flatMap(p=>[...(p.history||[]),p].map(version=>evidenceVersion(version,profile.id,p.id))).sort(chron);
 const names=id=>'Learner '+String(id).padStart(2,'0');
 function skillState(rows){
  const latest=criteria.map((_,i)=>rows.findLast(p=>observed(p.matches[i].score)));
@@ -39,7 +42,7 @@ function summary(profiles,from,to){
   const end=skillState(events);
   const first=period.length?skillState(events.filter(p=>p.day===period[0].day)):skillState([]);
   const courses=profile.courses.filter(c=>!c.archived&&c.day&&c.day>=from&&c.day<=to);
-  const checks=workplaceChecks.filter(k=>k.owner===profile.id&&k.day>=from&&k.day<=to&&profile.projects.some(p=>p.seed&&p.id===k.project&&p.day<k.day));
+  const checks=workplaceChecks.filter(k=>k.owner===profile.id&&k.day>=from&&k.day<=to&&reportingProjects(profile).some(p=>p.seed&&p.id===k.project&&p.day<k.day));
   const notesByProject=new Map(history.filter(p=>p.coaching).map(p=>[p.root,{owner:p.owner,day:p.coachingDay||p.day,note:p.coaching,project:p.root}]));
   const notes=[...coachingNotes.filter(k=>k.owner===profile.id&&k.day>=from&&k.day<=to),...[...notesByProject.values()].filter(k=>k.day>=from&&k.day<=to)];
   const pair=eligiblePair({profile,period});
@@ -197,7 +200,7 @@ const assistanceLevels={independent:'independent drafting',guided:'guided drafti
 const comparisonRubric='AI pillars v1';
 function comparisonKey(p){
  const c=p.comparison;
- if(!p.root||!p.day||p.owner==null||!reviewed(p)||p.comparable!==true||projectMean(p)==null||
+ if(p.demo||!p.root||!p.day||p.owner==null||!reviewed(p)||p.comparable!==true||projectMean(p)==null||
     c?.verified!==true||c.rubric!==comparisonRubric||!Object.hasOwn(families,c.family)||
     !Object.hasOwn(difficulties,c.difficulty)||!Object.hasOwn(assistanceLevels,c.assistance))return null;
  return JSON.stringify([p.owner,c.family,c.rubric,c.difficulty,c.assistance])
@@ -275,7 +278,7 @@ function quickRatings(raw,quote){
 // Use one academy-wide window, including learner views with no recent work.
 function periodBounds(profiles,range,customFrom,customTo,today=dateKey()){
  if(range==='custom')return {from:customFrom,to:customTo};
- const dates=profiles.flatMap(c=>[...c.projects.flatMap(p=>[p,...(p.history||[])]),...c.courses.filter(k=>!k.archived)]).map(p=>p.day).filter(d=>d&&d<=today).sort();
+ const dates=profiles.flatMap(c=>[...reportingProjects(c).flatMap(p=>[p,...(p.history||[])]),...c.courses.filter(k=>!k.archived)]).map(p=>p.day).filter(d=>d&&d<=today).sort();
  const cutoff=today<'2026-12-20'?today:'2026-12-20';
  const to=dates.at(-1)>cutoff?dates.at(-1):cutoff;
  return {from:range==='all'?dates[0]||to:offsetDay(to,1-Number(range)),to}
@@ -290,6 +293,9 @@ const isDuplicate=(projects,raw,exclude)=>projects.some(p=>p.id!==exclude&&[p,..
 
 // Example content is a starting point only. A file must not inherit example evidence.
 const workExamples=[{title:'Intake log check',raw:logSample,quote:logQuote},{title:'Volume check',raw:'I checked the AI forecast against the source records and corrected the increase from 15% to 10% after removing duplicate entries.',quote:'I checked the AI forecast against the source records and corrected the increase from 15% to 10% after removing duplicate entries.'},...([aiExample,aiFollowup].map((raw,i)=>({title:i?'AI triage follow-up':'AI-assisted options review',raw,quote:raw.split('\n')[3]})))];
+// v9 did not store origin. Only recognise exact built-in examples, never
+// infer the learner's intent from a title, score or partial excerpt.
+const originalExample=p=>workExamples.some(e=>p.title===e.title&&p.raw===e.raw);
 function fileStartingPoint(data){
  const sample=data.b?{raw:sampleCourse,title:'Reviewing AI-assisted decisions'}:workExamples.find(e=>e.raw===data.raw);
  if(sample&&data.raw===sample.raw&&!data.files)return {raw:'',title:data.title===sample.title?'':data.title};

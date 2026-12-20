@@ -150,6 +150,7 @@ function quickLog(mode,resume=''){
   logKey=base+':'+i
  }
  const data=resume?{...state.drafts[logKey]}:{day:dateKey(),...(mode==='demo'?workExamples.find(s=>!isDuplicate(projects,s.raw)):{})};
+ if(mode==='quick'&&(data.demo||originalExample(data)))logMode='demo';
  if(linkedCourse)data.courseId=linkedCourse;
  modal('Log work evidence',`<p>${course.title} · ${resume?'Draft restored.':mode==='demo'?'Synthetic example.':'Your own entry.'} Use anonymised work only.</p>
  ${field('quickTitle','Project title',data.title||'')}
@@ -163,7 +164,7 @@ function quickLog(mode,resume=''){
  ${field('quickCoach','Coaching note (no points)',data.coaching||'',2,1000)}
  <div id="suggestions"></div>${button('View AI rubric','rubric','linkBtn')}
  </details>
- <p class="note">Save locally, then submit for a simulated review. Only reviewed work affects scores.</p>
+ <p class="note">${logMode==='demo'?'Practice only. You can try a review without changing scores, comparisons or exports.':'Save locally, then submit for a simulated review. Only reviewed work affects scores.'}</p>
  ${button('Use full assessment or upload a file','advanced','linkBtn')}`,button('Discard draft','discardQuick','linkBtn')+button('Save self-assessment','quickSave','primary'));
  const update=()=>{
   const raw=val('quickRaw'),quote=val('quickQuote'),rows=quickRatings(raw,quote);
@@ -178,7 +179,7 @@ function quickLog(mode,resume=''){
  editor.oninput=()=>{update();state.drafts[logKey]=quickData();save()}
 }
 function quickData(){
- return {title:val('quickTitle'),raw:val('quickRaw'),quote:val('quickQuote'),day:val('quickDate'),courseId:val('quickCourse'),coaching:val('quickCoach')}
+ return {demo:logMode==='demo',title:val('quickTitle'),raw:val('quickRaw'),quote:val('quickQuote'),day:val('quickDate'),courseId:val('quickCourse'),coaching:val('quickCoach')}
 }
 function quickSave(){
  const data=quickData(),{raw,title,day,quote,courseId}=data;
