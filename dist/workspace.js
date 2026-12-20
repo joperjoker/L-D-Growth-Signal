@@ -6,7 +6,7 @@ const today=()=>new Date().toLocaleDateString('en-GB',{day:'numeric',month:'shor
 const storageKey='growthsignal.v3';
 const editor=$('editor');
 function fresh(){
- return {dataset:4,profiles:academy.map(makeProfile),active:7,large:false,contrast:false,ai:true,drafts:{},legacy:[]}
+ return {dataset:5,profiles:academy.map(makeProfile),active:7,large:false,contrast:false,ai:true,drafts:{},legacy:[]}
 }
 function migrate(old){
  const s=fresh(),owner=s.profiles[0];
@@ -37,8 +37,6 @@ function save(){
 }
 const value=(n,d=1)=>n==null?'—':fmt(n,d);
 const signed=(n,d=1)=>n==null?'—':(n>0?'+':'')+fmt(n,d);
-const delta=(n,b)=>n==null||b==null?'—':signed(n-b);
-const deltaLabel=(n,b)=>n==null||b==null?'No comparable score':delta(n,b)+' vs first project';
 const go=dest=>{if(location.hash==='#'+dest){render();$('main').focus();scrollTo(0,0)}else location.hash=dest};
 const pending=()=>state.profiles.flatMap(c=>c.projects.filter(p=>p.status==='In review').map(p=>[c,p]));
 const activeLearner=()=>identity(course);
@@ -94,7 +92,7 @@ function renderPlot(){
  const x=day=>days.length===1?(L+R)/2:L+(R-L)*(Date.parse(day)-Date.parse(days[0]))/(Date.parse(days.at(-1))-Date.parse(days[0]));
  const y=a=>16+(5-a)*(h-54)/4;
  const nums=series.filter(d=>d.score!=null);
- $('change').textContent=nums.length>1?signed(nums.at(-1).score-nums[0].score,2)+(systemMode?' change in mean':' across dates'):'';
+ $('change').textContent=systemMode&&nums.length>1?signed(nums.at(-1).score-nums[0].score,2)+' change in mean':'';
  $('chartNote').innerHTML=dimension===-2?'Complete reviews by date.':systemMode&&nums.length?
   `Contributors · ${nums[0].n} at the start, ${nums.at(-1).n} at the end. <a href="#framework/scoring">Why growth can differ</a>`:'Select a point to see the reviewed work.';
  if(!nums.length){
@@ -178,11 +176,11 @@ function courseList(){
 }
 function learnerDashboard(){
  const isLog=route==='projects',x=report.people[0];
- $('heading').innerHTML=(!isLog&&!guided&&showIntro?exampleIntro():'')+
- headline(isLog?'Evidence log':'Growth',(!guided&&!showIntro&&!isLog?button("See Jamie's example",'jamie','linkBtn'):'')+button('Switch learner','profiles')+button('Log work evidence','quick'));
+ $('heading').innerHTML=(!isLog&&showIntro?exampleIntro():'')+
+ headline(isLog?'Evidence log':'Growth',(!showIntro&&!isLog?button("See Jamie's example",'jamie','linkBtn'):'')+button('Switch learner','profiles')+button('Log work evidence','quick'));
  const prior=state.active===7&&state.legacy.length?`<article class="panel section"><h3>Earlier course work</h3><p>Older course-specific scores stay outside the shared rubric. Reassess a sample to bring it into this record.</p>${state.legacy.map((p,i)=>button(p.title+' · Reassess','prior:'+i,'courseItem')).join('')}</article>`:'';
  $('page').innerHTML=calendar()+(isLog?`<a class="linkBtn" href="#learner">Back to Growth</a>`+logPanel(false)+practiceBlock()+courseList()+prior:
- (guided&&course.id===7?arcStory(x):'')+periodSummary()+coaching()+
+ periodSummary()+coaching()+
  `<div class="columns learnerGrid">${graphBox()}${skills()}</div>`+signalCard(x)+logPanel(true)+courseList()+prior)
 }
 function practiceBlock(){
@@ -190,7 +188,7 @@ function practiceBlock(){
 }
 function roster(){
  return `<article><p class="muted">Select a learner for their plan or a score for the work behind it.</p><div class="wide"><table class="matrix" aria-label="Latest reviewed levels for each learner"><thead><tr><th scope="col">Learner</th>${criteria.map(s=>`<th scope="col">${s}</th>`).join('')}<th scope="col">Mean</th><th scope="col">Growth</th><th scope="col">Last assessed</th></tr></thead><tbody>
- ${report.people.map(x=>`<tr><th scope="row"><button class="who" data-action="bio:${x.profile.id}">${esc(x.profile.title)}</button><small>${profileBio(x.profile).role} · ${profileBio(x.profile).years} yr</small></th>${x.scores.map((v,i)=>`<td data-field="${criteria[i]}">${v?`<button class="level l${v}" data-action="history:${x.profile.id}:${i}" aria-label="${x.profile.title}, ${criteria[i]}, level ${v}">${v}</button>`:'—'}</td>`).join('')}<td data-field="Mean"><b>${value(x.score)}</b></td><td data-field="Growth">${report.paired.includes(x)?delta(x.score,x.first.score):'—'}</td><td data-field="Last assessed">${x.events.length?displayDay(x.events.at(-1).day):'—'}</td></tr>`).join('')}
+ ${report.people.map(x=>`<tr><th scope="row"><button class="who" data-action="bio:${x.profile.id}">${esc(x.profile.title)}</button><small>${profileBio(x.profile).role} · ${profileBio(x.profile).years} yr</small></th>${x.scores.map((v,i)=>`<td data-field="${criteria[i]}">${v?`<button class="level l${v}" data-action="history:${x.profile.id}:${i}" aria-label="${x.profile.title}, ${criteria[i]}, level ${v}">${v}</button>`:'—'}</td>`).join('')}<td data-field="Mean"><b>${value(x.score)}</b></td><td data-field="Growth">${signed(x.growth)}</td><td data-field="Last assessed">${x.events.length?displayDay(x.events.at(-1).day):'—'}</td></tr>`).join('')}
  </tbody></table></div></article>`
 }
 function academyInsight(){
@@ -208,7 +206,7 @@ function manager(){
  `<div class="row breakdownHead"><h2>Explore the evidence</h2>${button('Download CSV','csv','tablebtn','table')}</div>
  <details id="byLearner" class="panel breakdown"><summary>Learners and pillar scores · ${report.people.length}</summary>${roster()}${academyInsight()}</details>
  ${signalTeam()}
- <details id="byCourse" class="panel breakdown courseFollow"><summary>Courses and follow-up · ${report.totals.courses}</summary><p>Linked reviews before and after a course cannot establish a course effect. <a href="#framework/scoring/courses">How pairs are selected</a></p>${interventions()}</details>`
+ <details id="byCourse" class="panel breakdown courseFollow"><summary>Courses and follow-up · ${report.totals.courses}</summary><p>Only matched reviews are shown. An observed change cannot establish a course effect. <a href="#framework/scoring/courses">How pairs are selected</a></p>${interventions()}</details>`
 }
 function render(){
  applyPrefs();
@@ -234,10 +232,17 @@ function render(){
 }
 document.querySelector('.skip').addEventListener('click',e=>{e.preventDefault();$('main').focus();$('main').scrollIntoView()});
 window.addEventListener('resize',renderArt);
+function periodTable(r){
+ return table(['In this period','Total'],[
+  ['Reviewed assessments',r.events.length],['Matched learners',r.paired.length+' of '+r.people.length],
+  ['Distinct projects',r.totals.activity],['Courses',r.totals.courses],['Coaching notes',r.totals.notes],
+  ['Workplace use or decision checks',r.totals.checks]
+ ],'Evidence totals for the selected period')
+}
 function progressTable(){
  const rows=trendFor(report,dimension).map(p=>[displayDay(p.day),value(p.score,2),p.n,p.batch.length]);
  $('tableTitle').textContent=labelMetric();
- $('tableContent').innerHTML='<p>Daily snapshots in Singapore time. The contributor count excludes missing scores.</p><div class="wide">'+table(['Assessment date','Mean','Contributors','Assessments'],rows,'Scores by date')+'</div>';
+ $('tableContent').innerHTML='<p>'+timeLabel()+'</p>'+periodTable(report)+'<p>Daily snapshots in Singapore time. The contributor count excludes missing scores.</p><div class="wide">'+table(['Assessment date','Mean','Contributors','Assessments'],rows,'Scores by date')+'</div>';
  $('tables').showModal()
 }
 function csv(){
@@ -250,11 +255,11 @@ function dayView(day){
 }
 const namesFor=id=>state.profiles.find(c=>c.id===Number(id)).title;
 function recordView(p){
- modal(p.title,`<p>${namesFor(p.owner)} · ${displayStatus(p)} · Simulated review process<br>Recorded ${displayDay(p.day)} · ${esc(p.method)}</p><small>Logged ${sgTime(p.logged)}</small>${projectContext(p)}${rawPreview(p.raw)}${p.matches.map((m,i)=>`<section class="match"><b>${criteria[i]} · ${value(m.score)} / 5</b><p>${esc(m.quote||'No evidence')}</p><small>${esc(m.reason)}</small></section>`).join('')}${p.feedback?`<p>${esc(p.seed?profileBio({id:p.owner}).feedback:p.feedback)}<br><small>${p.seed?esc(p.validator)+" · Synthetic":"Local review simulation"}</small></p>`:''}`,button('View profile','bio:'+p.owner,'outline'))
+ modal(p.title,`<p>${namesFor(p.owner)} · ${displayStatus(p)} · Simulated review process<br>Recorded ${displayDay(p.day)} · ${esc(p.method)}</p><small>Logged ${sgTime(p.logged)}</small>${reviewContext(p)}${projectContext(p)}${rawPreview(p.raw)}${p.matches.map((m,i)=>`<section class="match"><b>${criteria[i]} · ${value(m.score)} / 5</b><p>${esc(m.quote||'No evidence')}</p><small>${esc(m.reason)}</small></section>`).join('')}${p.feedback?`<p>${esc(p.seed?profileBio({id:p.owner}).feedback:p.feedback)}<br><small>${p.seed?esc(p.validator)+" · Synthetic":"Local review simulation"}</small></p>`:''}`,button('View profile','bio:'+p.owner,'outline'))
 }
 function showProfile(c){
  const b=profileBio(c),person=report.people.find(p=>p.profile.id===c.id)||summary([c],from,to).people[0];
- modal(c.title,`<p>${b.role} · ${tenure(c)}</p><h3>${b.transition}</h3><p>${b.context}</p><p><b>Strengths</b><br>${b.strength}</p><p><b>Academy support plan</b><br>${b.support}</p><div class="label">${timeLabel()}</div>${table(['AI pillar','Level','Evidence date'],criteria.map((k,i)=>[k,value(person.scores[i]),person.latest[i]?displayDay(person.latest[i].day):'—']),'Demonstrated skills')}<p>${countText(person.events.length,'review')} · ${countText(person.courses.length,'intervention')}</p><h3>Sustained change under the demo rule</h3>${chip(practical(person))}<p>${practical(person).reason}</p><h3>Evidence history</h3>${person.events.slice().reverse().map(p=>`<button class="courseItem" data-action="profileRecord:${c.id}:${Date.parse(p.logged)}:${p.root}"><span>${esc(p.title)}<small>${displayDay(p.day)} · ${esc(p.method)}</small></span><b>${value(projectMean(p))}</b></button>`).join('')||'<p>No reviewed evidence in this period.</p>'}`,button('All profiles','profiles')+button('Open learner','person:'+c.id,'primary'))
+ modal(c.title,`<p>${b.role} · ${tenure(c)}</p><h3>${b.transition}</h3><p>${b.context}</p><p><b>Strengths</b><br>${b.strength}</p><p><b>Academy support plan</b><br>${b.support}</p><div class="label">${timeLabel()}</div>${table(['AI pillar','Level','Evidence date'],criteria.map((k,i)=>[k,value(person.scores[i]),person.latest[i]?displayDay(person.latest[i].day):'—']),'Demonstrated skills')}<p>${countText(person.events.length,'review')} · ${countText(person.courses.length,'intervention')}</p><h3>Sustained change under the demo rule</h3>${chip(practical(person))}<p class="note">${comparisonLine(practical(person).rows)}</p><p>${practical(person).reason}</p><h3>Evidence history</h3>${person.events.slice().reverse().map(p=>`<button class="courseItem" data-action="profileRecord:${c.id}:${Date.parse(p.logged)}:${p.root}"><span>${esc(p.title)}<small>${displayDay(p.day)} · ${esc(p.method)}</small></span><b>${value(projectMean(p))}</b></button>`).join('')||'<p>No reviewed evidence in this period.</p>'}`,button('All profiles','profiles')+button('Open learner','person:'+c.id,'primary'))
 }
 function profiles(){
  modal('Choose a learner','<p>Each profile has a separate portfolio and goal. All five contribute to the academy view.</p>'+state.profiles.map(c=>`<button class="courseItem" data-action="person:${c.id}"><span class="badge">${initials(c)}</span><span><b>${c.title}</b><small>${profileBio(c).role} · ${tenure(c)}</small></span>${buttonLabel(c)}</button>`).join(''))

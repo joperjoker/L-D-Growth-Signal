@@ -222,3 +222,46 @@ summary{padding-block:9px}
  #editor .fields :focus{scroll-margin-block:10px}
  #editor{max-height:98dvh}
 }
+
+/* Compact, read-only case. Open a dated line to inspect its source. */
+#editor:has(#walkthrough){width:min(92%,850px);max-height:94dvh}
+#walkthrough section[hidden],#walkthrough:not(.annotated) .designNote{display:none}
+#walkthrough .row{flex-wrap:wrap;gap:4px 14px}
+#walkthrough .caseIntro strong{font-size:1.18rem;letter-spacing:-.02em}
+#walkthrough .check{font-size:.92rem;min-height:42px}
+#walkthrough .caseSteps{margin-top:12px}
+#editor #walkthrough details{margin:0;border-top:1px solid var(--line)}
+#walkthrough summary{background:transparent;color:var(--ink);list-style:none;display:flex;align-items:center;gap:14px;padding:10px 3px;min-height:44px;font-size:1rem}
+#walkthrough summary::-webkit-details-marker{display:none}
+#walkthrough summary::after{content:'';width:8px;height:8px;flex:none;border-right:2px solid var(--blue);border-bottom:2px solid var(--blue);transform:rotate(45deg);margin:0 6px 4px auto}
+#walkthrough details[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}
+#walkthrough summary:hover,#walkthrough details[open] summary{background:var(--pale)}
+#walkthrough summary time{font-weight:600;color:var(--blue);font-size:.92rem;min-width:4rem;align-self:baseline}
+#walkthrough summary span span{display:block;font-weight:400;color:var(--text);line-height:1.4}
+#walkthrough .caseSource,#walkthrough .caseTarget[open]{padding-bottom:12px}
+#walkthrough .caseTarget summary{color:var(--blue);font-size:.95rem}
+#walkthrough details p{margin:6px 3px 8px;line-height:1.5}
+#walkthrough .designNote{padding:12px 15px;background:#edf3ff;border-left:3px solid var(--blue);margin:4px 0 12px;color:#22375e;line-height:1.5}
+#walkthrough .caseActions{padding-top:14px;border-top:1px solid var(--line);display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+#walkthrough article h2{margin:10px 0;font-size:1.42rem}
+#walkthrough .decision{margin-top:16px}
+#walkthrough .peopleLinks span{font-size:.93rem;color:var(--ink);font-weight:600}
+#walkthrough .sheet,#walkthrough .decision{padding:18px}
+#walkthrough .sheet p,#walkthrough .decision p{margin:8px 0}
+#walkthrough .samples article{padding:14px}
+#walkthrough .samples blockquote{margin:12px 0}
+#walkthrough .sheet table{margin:0}
+.logChoice{display:flex;gap:12px;flex-wrap:wrap}
+#editor .logChoice button{flex:auto;justify-content:center;min-height:44px}
+#editor details .field,#editor details .check{margin-block:12px}
+@media(max-width:640px){
+ #editor:has(#walkthrough){width:100%}
+ #walkthrough summary{gap:8px;padding-block:8px}
+ #walkthrough summary time{min-width:3.5rem;font-size:.875rem}
+ #walkthrough summary span span{font-size:.95rem}
+ #walkthrough .caseActions button{flex:1 1 100%;justify-content:center}
+ #walkthrough .sheet,#walkthrough .decision{padding:12px}
+ #walkthrough .check{min-height:44px}
+ #editor:has(#walkthrough) .fields{gap:8px;padding-top:10px}
+ #walkthrough .caseSteps{margin-top:6px}
+}

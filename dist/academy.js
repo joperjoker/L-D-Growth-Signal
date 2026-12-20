@@ -2,7 +2,7 @@
 // Course offsets are calendar days after 2 November 2026. Each course has one explicit focus.
 // Each work sample carries its own passages, never generated from a score lookup.
 const academy=[
- {id:7,name:'Jamie Tan',role:'Analyst',years:2,series:'Decision briefs for the weekly planning meeting',
+ {id:7,family:'brief',name:'Jamie Tan',role:'Analyst',years:2,series:'Decision briefs for the weekly planning meeting',
  context:'Jamie prepares one-page recommendations from service logs. The team now expects each brief to show where the model might be wrong and how the decision will be checked.',
  transition:'From compiling reports to advising on decisions',strength:'Spots changes in workload that can distort a comparison.',support:'Transfer the source check to a new dataset. Track rework and handling time for a second cycle.',
  goal:{index:2,level:4,count:3},
@@ -61,7 +61,7 @@ const academy=[
  'I removed identifying comments from the appendix and had the planning lead approve the release.',
  'The team used the revised brief. Preparing it took 35 minutes against 50 for the previous comparable pack.']
  ],feedback:'The revised brief corrects the percentage and limits the recommendation to one team.',validator:'Alex Lee · Team Supervisor'},
- {id:12,name:'Morgan Lim',role:'Operations lead',years:15,series:'Shift decisions based on queue exceptions',
+ {id:12,family:'shift',name:'Morgan Lim',role:'Operations lead',years:15,series:'Shift decisions based on queue exceptions',
  context:'Morgan coordinates cover across two shifts. The handover window is ten minutes, and the detailed event log sits outside the dashboard. Staff sometimes act on a headline count before reconciling it.',
  transition:'From manual scheduling to supervising AI recommendations',strength:'Recognises when queue alerts deserve a second look.',support:'Schedule ten protected minutes with a data steward before handover. Bring a corrected count and its source to the next two shifts.',
  goal:{index:2,level:3,count:2},
@@ -106,7 +106,7 @@ const academy=[
  'Only priority bands and anonymous case keys went into the tool.',
  'We used the handover to reserve two hours of cover.']
  ],feedback:'The handover was timely. The team still had to ask for the source count. Pair with the log owner before the next call.',validator:'Sam Goh · Operations Manager'},
- {id:18,name:'Riley Koh',role:'Project associate',years:1,series:'Data-quality recommendations for the register owner',
+ {id:18,family:'audit',name:'Riley Koh',role:'Project associate',years:1,series:'Data-quality recommendations for the register owner',
  context:'Riley joined after a data-quality placement. A system migration now requires recommendations on which suggested matches the team can safely accept.',
  transition:'From validating entries to owning a recommendation',strength:'Uses counterexamples to challenge apparently accurate matches.',support:'Repeat the trial with unfamiliar formats. Track valid records wrongly combined as well as time saved.',
  goal:{index:4,level:4,count:2},
@@ -151,7 +151,7 @@ const academy=[
  'I masked contact details and had the data lead clear the trial file for circulation.',
  'Two matched batches of 200 took 42 minutes under manual review and 31 with the shortlist.']
  ],feedback:'The team kept manual approval after seeing the five false matches. Track the next batch before extending the shortlist.',validator:'Ari Chan · Data Lead'},
- {id:24,name:'Taylor Wong',role:'Service coordinator',years:6,series:'Service handovers for the duty coordinator',
+ {id:24,family:'handover',name:'Taylor Wong',role:'Service coordinator',years:6,series:'Service handovers for the duty coordinator',
  context:'Taylor used to forward requests to specialists. The role now includes checking case summaries and preparing instructions another team can use. Cases arrive through several channels.',
  transition:'From routing requests to preparing handovers',strength:'Checks priority claims against the register.',support:'Add a named reviewer to the next handover and record how many cases return for clarification.',
  goal:{index:3,level:4,count:2},
@@ -196,7 +196,7 @@ const academy=[
  'I removed accessibility details from the shared text and had the duty lead inspect the redacted copy.',
  'The desk used the handover to route the five cases and schedule two callbacks.']
  ],feedback:'The latest handover has a clear release check. Repeat it on a second case type before we make this the team template.',validator:'Lee Tan · Service Lead'},
- {id:31,name:'Casey Ng',role:'Planning manager',years:11,series:'Capacity decisions for the planning committee',
+ {id:31,family:'capacity',name:'Casey Ng',role:'Planning manager',years:11,series:'Capacity decisions for the planning committee',
  context:'Casey prepares forecasts for three teams. Two recent planning cycles were compressed after a reporting change. The academy wants to check whether the evidence in the decision papers has weakened.',
  transition:'From producing forecasts to governing their use',strength:'Defines operational thresholds and keeps approval with a named owner.',support:'Protect time for reconciliation. Pair-review the next two papers and restore the comparison with manual planning time.',
  goal:{index:2,level:4,count:4},
@@ -253,7 +253,7 @@ function makeProfile(bio){
   const day=asDay(d),last=w===samples.length-1;
   const raw=brief+'\n\nAI working notes\n'+notes.join('\n');
   const matches=notes.map((quote,i)=>({score:+levels[i],quote,reason:criteria[i]+' · '+rubric[i][+levels[i]-1]}));
-  return {id:'work-'+id+'-'+w,seed:true,comparable:true,title,day,date:displayDay(day),logged:day+'T07:00:00.000Z',raw,
+  return {id:'work-'+id+'-'+w,seed:true,comparable:true,comparison:{family:bio.family,rubric:comparisonRubric,difficulty:'standard',assistance:'independent',verified:true},title,day,date:displayDay(day),logged:day+'T07:00:00.000Z',raw,
    applied:null,quality:id===7&&w?[2,3,3,4,4,5][w-1]:null,
    courseId:link?courses[link-1].id:'',method:'Synthetic academy review',status:'Reviewed',
    feedback:last?bio.feedback:'',validator:last?bio.validator:'',matches}
@@ -262,7 +262,21 @@ function makeProfile(bio){
 }
 // Keep previous local work and its original course context. Replace only demo records.
 function upgradeDemo(saved){
- if(saved.dataset===4)return saved;
+ if(saved.dataset===5)return saved;
+ if(saved.dataset===4){
+  // Only the unchanged original samples have known assessment conditions.
+  // Leave old local records (including their original checkbox) and drafts untouched.
+  for(const profile of saved.profiles){
+   const original=academy.find(b=>b.id===profile.id);
+   if(!original)continue;
+   const seed=makeProfile(original).projects;
+   for(const p of profile.projects){
+    const source=seed.find(s=>s.id===p.id&&s.raw===p.raw&&s.day===p.day);
+    if(source&&p.seed===true&&p.comparable===true&&reviewed(p)&&!p.comparison)p.comparison=source.comparison
+   }
+  }
+  return {...saved,dataset:5}
+ }
  const profiles=academy.map(makeProfile);
  for(const person of profiles){
   const old=saved.profiles.find(p=>p.id===person.id);
@@ -277,7 +291,7 @@ function upgradeDemo(saved){
   person.projects=person.projects.concat(added).sort(chron);
   if(old.goal)person.goal={...old.goal};
  }
- return {...saved,profiles,dataset:4}
+ return {...saved,profiles,dataset:5}
 }
 
 const profileBio=p=>academy.find(b=>b.id===p.id);

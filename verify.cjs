@@ -247,6 +247,36 @@ for(const p of pair)assert(sheet.includes(p.matches[2].quote));
 assert(sheet.includes('17 Dec 2026')&&sheet.includes('simulated'));
 const privatePair=pair.map(p=>({...p,seed:false,title:'PRIVATE',files:'PRIVATE',raw:'PRIVATE',matches:p.matches.map(m=>({...m,quote:'PRIVATE'}))}));
 assert(!printSheet(x,privatePair).includes('PRIVATE'));
+assert(!printSheet(x,privatePair.map(p=>({...p,seed:true}))).includes('PRIVATE'));
+assert.match(comparisonLine(pair),/Planning decision brief.*AI pillars v1.*standard difficulty.*independent drafting/);
+for(const mismatch of [{family:'audit'},{rubric:'AI pillars v2'},{difficulty:'complex'},{assistance:'guided'},{verified:false},null]){
+ const changed=structuredClone(x.profile);
+ const last=changed.projects.at(-1);
+ last.comparison=mismatch&&{...last.comparison,...mismatch};
+ const rows=historyOf(changed);
+ const unmatched={period:[rows[0],rows.at(-1)]};
+ assert.deepEqual(eligiblePair(unmatched),[]);
+ assert.equal(printSheet(x,unmatched.period),'');
+ assert.equal(comparisonLine(unmatched.period),'Comparability not established');
+ const trial=summary([{...changed,projects:[changed.projects[0],last]}],from,to);
+ assert.equal(trial.improvement,null);
+ assert.equal(trial.score,4);
+ assert.equal(trial.events.length,2);
+ assert.equal(practical({period:[rows[0],rows[1],rows[5],rows[6]]}).key,'short');
+ assert.notEqual(practical({period:rows}).rows.at(-1).root,last.id);
+}
+const old=structuredClone(x.profile);
+for(const p of old.projects)delete p.comparison;
+const custom={...old.projects[0],id:'earlier',seed:false,raw:'Private text',history:[{...old.projects[0],seed:false}]};
+old.projects.push(custom);
+const saved={dataset:4,active:7,profiles:[old],drafts:{'quick:7':{title:'Saved before upgrade'}}};
+const untouched=structuredClone(saved);
+const upgraded=upgradeDemo(saved);
+assert.deepEqual(upgraded.drafts,untouched.drafts);
+assert.deepEqual(upgraded.profiles[0].projects.at(-1),untouched.profiles[0].projects.at(-1));
+assert.equal(upgraded.profiles[0].projects[0].comparison.verified,true);
+assert.deepEqual(upgradeDemo(upgraded),upgraded);
+assert.equal(comparisonKey(historyOf(upgraded.profiles[0]).find(p=>p.root==='earlier')),null);
 const profile=profiles[0];
 const submission={id:'local',day:'2026-12-16',logged:'2026-12-16T01:00:00Z',status:'In review',coaching:'PRIVATE',coachingDay:'2026-12-16',matches:quickRatings(logSample,logQuote),raw:logSample};
 profile.projects.push({...submission,day:'2026-12-19',logged:'2026-12-19T01:00:00Z',status:'Reviewed',history:[submission]});
@@ -361,4 +391,24 @@ console.log('Framework topics, rubric, reporting windows and source context veri
  location.hash='#system';listeners.hashchange();
  assert.equal(nodes.page.innerHTML,before);
  console.log('Workspace boot, Framework navigation and filtered System return passed.');
+ for(const [window,expected] of [['all',[27,5,27,15,1,3]],['14',[6,1,6,4,0,3]]]){
+  vm.runInContext("range='"+window+"';render()",context);
+  const csv=vm.runInContext('exportRows(report)',context);
+  const totals=['Review','Matched growth','Work logged','Course','Coaching','Workplace check'].map((unit,i)=>i===1?csv[2][16]:csv.filter(row=>row[2]===unit).length);
+  assert.deepEqual(totals,expected);
+  const html=vm.runInContext('periodTable(report)',context);
+  assert.deepEqual([...html.matchAll(/<td>([0-9]+)/g)].map(m=>Number(m[1])),totals);
+  assert.equal(vm.runInContext('trendFor(report,-1).reduce((n,t)=>n+t.batch.length,0)',context),expected[0])
+ }
+ location.hash='#learner';listeners.hashchange();
+ Object.assign(nodes,{modalHeading:element(),designToggle:element(),walkthrough:{classList:{toggle:noop}}});
+ nodes.editor.showModal=noop;
+ vm.runInContext("state.active=12;showIntro=false;dimension=2;render()",context);
+ const current=()=>vm.runInContext("JSON.stringify([state,range,from,to,dimension,toCSV(report)])",context);
+ const snapshot=current();
+ vm.runInContext("guidedStart();$('designToggle').checked=true;$('designToggle').onchange()",context);
+ assert.match(nodes.editor.innerHTML,/Dylan Wiliam/);
+ assert.equal(current(),snapshot);
+ assert.equal(nodes.heading.innerHTML.split("data-action=\"jamie\"").length,2);
+ console.log('Verified pair conditions, legacy records, table and CSV reconciliation, and isolated tour replay.');
 }

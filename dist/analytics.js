@@ -42,7 +42,9 @@ function summary(profiles,from,to){
   const checks=workplaceChecks.filter(k=>k.owner===profile.id&&k.day>=from&&k.day<=to&&profile.projects.some(p=>p.seed&&p.id===k.project&&p.day<k.day));
   const notesByProject=new Map(history.filter(p=>p.coaching).map(p=>[p.root,{owner:p.owner,day:p.coachingDay||p.day,note:p.coaching,project:p.root}]));
   const notes=[...coachingNotes.filter(k=>k.owner===profile.id&&k.day>=from&&k.day<=to),...[...notesByProject.values()].filter(k=>k.day>=from&&k.day<=to)];
-  return {profile,events,period,...end,first,log,activity,courses,checks,notes}
+  const pair=eligiblePair({profile,period});
+  const growth=pair.length?projectMean(pair[1])-projectMean(pair[0]):null;
+  return {profile,events,period,...end,first,log,activity,courses,checks,notes,pair,growth}
  });
  const events=people.flatMap(x=>x.period).sort(chron);
  const days=[...new Set(events.map(p=>p.day))];
@@ -52,10 +54,10 @@ function summary(profiles,from,to){
   return {name,avg:avgOf(group.map(x=>x.scores[i])),count:group.length,atTarget}
  });
  const covered=people.filter(x=>x.score!=null);
- const paired=covered.filter(x=>x.period.length>=2&&x.period[0].day!==x.period.at(-1).day&&x.first.score!=null);
+ const paired=covered.filter(x=>x.growth!=null);
  const totals=Object.fromEntries(['courses','activity','notes','checks','log'].map(k=>[k,people.reduce((n,p)=>n+p[k].length,0)]));
  return {from,to,totals,people,events,days,skills,covered,paired,score:avgOf(covered.map(x=>x.score)),
-  improvement:avgOf(paired.map(x=>x.score-x.first.score)),
+  improvement:avgOf(paired.map(x=>x.growth)),
   projectScore:avgOf(events.map(projectMean)),assessed:people.filter(x=>x.events.length).length,
   active:people.filter(x=>x.period.length).length}
 }
@@ -141,16 +143,13 @@ The team adopted the workflow and reduced rework from 12 to 5 cases per 100, the
 // Compare integer sums to avoid floating-point errors on the ±0.6 boundary.
 const signalLabels={gain:'Sustained gain',loss:'Sustained decline',flat:'No net change',small:'Below threshold',short:'Insufficient evidence'};
 function practical(person,cut=6){
- const latest=new Map();
- for(const p of person.period)latest.set(p.root,p);
- const byDay=new Map();
- for(const p of [...latest.values()].sort(chron)){
-  if(p.comparable===true&&reviewed(p)&&projectMean(p)!=null)byDay.set(p.day,p)
- }
- const pool=[...byDay.values()];
+ const groups=matchingGroups(person);
+ // Select by recency and spacing only. Never pool across families or select by result.
+ const spaced=g=>g.length>=4&&g[2].day<=offsetDay(g.at(-1).day,-7);
+ const pool=groups.find(spaced)||groups.sort((a,b)=>b.length-a.length)[0]||[];
  const n=pool.length;
  const short=reason=>({key:'short',pool,reason,n,cut});
- if(n<4)return short('Four dates with distinct, reviewed projects are needed. Widen the period or collect more comparable work.');
+ if(n<4)return short('Comparability not established for four dates. Use complete reviews in the same task family, with matching rubric, difficulty and assistance.');
  const last=pool.at(-1);
  const prior=pool.slice(2,-1).findLast(p=>p.day<=offsetDay(last.day,-7));
  if(!prior)return short('The follow-ups are too close together. Collect another project at least seven days after the first follow-up.');
@@ -172,9 +171,10 @@ function practical(person,cut=6){
  return {key,cut,n,pool,reason,rows,up,down,base:base.map(v=>v/2),start:sum(base)/10,deltas:steps.map(v=>v/10),shift:sum(steps)/20}
 }
 function courseCheck(person,c){
- const valid=person.period.filter(p=>projectMean(p)!=null);
+ const valid=person.period.filter(p=>comparisonKey(p));
  const before=valid.filter(p=>p.day<c.day).at(-1);
- const after=valid.find(p=>p.day>c.day&&p.courseId===c.id&&p.root!==before?.root);
+ const after=before&&valid.find(p=>p.day>c.day&&p.courseId===c.id&&sameTask(before,p));
+ if(!after)return {before:null,after:null,a:null,b:null,change:null};
  const get=p=>!p?null:Number.isInteger(c.pillar)?p.matches[c.pillar].score:projectMean(p);
  const a=get(before),b=get(after);
  return {before,after,a,b,change:a!=null&&b!=null?Math.round((b-a)*10)/10:null}
@@ -190,20 +190,54 @@ const workplaceChecks=[
 const coachingOnly=q=>/\b(feedback|advice|coaching|peer review|my coach|my supervisor|my manager|my mentor|my colleague|my reviewer|my peer|advised me|suggested I|told me|asked me to|suggested that I|recommended that I)\b/i.test(q)&&!/\bI (checked|recalculated|reconciled|tested|revised|removed|masked|compared|corrected)\b/i.test(q);
 const logSample='The AI draft said waiting time fell by 30%. I checked the intake log and recalculated the AI estimate from ten days to eight as a 20% reduction.';
 const logQuote=logSample.split('. ')[1];
-function eligiblePair(x){
- const all=[...new Map(x.period.map(p=>[p.root,p])).values()].sort(chron).filter(p=>reviewed(p)&&p.comparable&&projectMean(p)!=null);
- const pair=all.filter(p=>p.root==='work-7-0'||p.root==='work-7-6');
- if(pair.length===2)return pair;
- if(all.length&&all[0].day!==all.at(-1).day)return [all[0],all.at(-1)];
- return [];
+// Assessment conditions belong to the review, never inferred from a learner or a score.
+const families={brief:'Planning decision brief',shift:'Shift coverage decision',audit:'Register quality audit',handover:'Service handover',capacity:'Capacity recommendation'};
+const difficulties={standard:'standard difficulty',complex:'complex task'};
+const assistanceLevels={independent:'independent drafting',guided:'guided drafting'};
+const comparisonRubric='AI pillars v1';
+function comparisonKey(p){
+ const c=p.comparison;
+ if(!p.root||!p.day||p.owner==null||!reviewed(p)||p.comparable!==true||projectMean(p)==null||
+    c?.verified!==true||c.rubric!==comparisonRubric||!Object.hasOwn(families,c.family)||
+    !Object.hasOwn(difficulties,c.difficulty)||!Object.hasOwn(assistanceLevels,c.assistance))return null;
+ return JSON.stringify([p.owner,c.family,c.rubric,c.difficulty,c.assistance])
+}
+function sameTask(a,b){
+ const key=comparisonKey(a);
+ return !!key&&key===comparisonKey(b)&&a.root!==b.root&&a.day!==b.day
+}
+function comparisonLine(rows){
+ if(!rows||rows.length<2||!rows.slice(1).every(p=>sameTask(rows[0],p)))return 'Comparability not established';
+ const c=rows[0].comparison;
+ return [families[c.family],c.rubric,difficulties[c.difficulty],assistanceLevels[c.assistance]].join(' · ')
+}
+function matchingGroups(person){
+ const latest=new Map(),groups=new Map();
+ for(const p of person.period.filter(reviewed).sort(chron))latest.set(p.root,p);
+ for(const p of [...latest.values()].sort(chron)){
+  const key=comparisonKey(p);
+  if(!key||person.profile&&person.profile.id!==p.owner)continue;
+  if(!groups.has(key))groups.set(key,new Map());
+  groups.get(key).set(p.day,p)
+ }
+ return [...groups.values()].map(byDay=>[...byDay.values()]).sort((a,b)=>chron(b.at(-1),a.at(-1)))
+}
+function eligiblePair(person){
+ const groups=matchingGroups(person);
+ for(const group of groups){
+  const pilot=group.filter(p=>p.root==='work-7-0'||p.root==='work-7-6');
+  if(pilot.length===2)return pilot
+ }
+ const group=groups.find(g=>g.length>=2);
+ return group?[group[0],group.at(-1)]:[]
 }
 function nextStep(r){
  const weak=r.skills.filter(s=>s.count).sort((a,b)=>a.atTarget/a.count-b.atTarget/b.count||a.avg-b.avg)[0];
  const i=weak?r.skills.indexOf(weak):-1;
  const below=r.people.filter(x=>x.scores[i]!=null&&x.scores[i]<4);
  const missing=r.people.filter(x=>x.score==null);
- if(missing.length)return {title:'Collect the missing work samples',why:missing.map(x=>x.profile.title).join(', ')+(missing.length===1?' lacks':' lack')+' a full set of reviewed pillars in this period.',check:'Ask for a comparable brief covering the blank pillars. Check coverage again in seven days.'};
- if(!below.length)return {title:'Test the skills on unfamiliar work',why:'All five learners reached level 4 on every pillar.',check:'Review a different task in two weeks and look for the same standards.'};
+ if(missing.length)return {title:'Collect the missing work samples',why:missing.map(x=>x.profile.title).join(', ')+(missing.length===1?' lacks':' lack')+' a full set of reviewed pillars in this period.',check:'Bring a brief, its source and the missing rubric evidence in seven days. Check each blank pillar before assigning a level.'};
+ if(!below.length)return {title:'Test the skills on unfamiliar work',why:'All five learners reached level 4 on every pillar.',check:'Bring a new work sample and its source in two weeks. Check for level 4 across all five pillars.'};
  const recommendations=[
   ['Practise setting limits on AI decisions','Look for a success criterion and a decision reserved for a person.'],
   ['Run a short prompt revision exercise','Check the first failed example and the revised instruction.'],
@@ -211,7 +245,7 @@ function nextStep(r){
   ['Rehearse a safe handover','Look for redaction and a named person responsible for releasing the work.'],
   ['Compare the new workflow with an earlier one','Check one before-and-after measure and record any rework.']
  ];
- return {title:recommendations[i][0],why:below.length+' of '+weak.count+' reviewed learners '+(below.length===1?'is':'are')+' below level 4 for '+(i===0?'AI task selection':weak.name.toLowerCase())+'.',check:recommendations[i][1]+' Look for level 4 on two comparable projects at least a week apart.',i,below}
+ return {title:recommendations[i][0],why:below.length+' of '+weak.count+' reviewed learners '+(below.length===1?'is':'are')+' below level 4 for '+(i===0?'AI task selection':weak.name.toLowerCase())+'.',check:recommendations[i][1]+' Bring two matching work samples at least a week apart. Check for level 4 on both.',i,below}
 }
 function exportRows(r){
  const rows=[['Window start SGT','Window end SGT','Unit','Learner ID','Project ID','Date SGT','Status','Mean /5','Matched change (points)',...criteria,'Course ID','Workplace source','Contributors','Eligible roster','Logged UTC']];
@@ -221,12 +255,12 @@ function exportRows(r){
  add('Reviewed mean',null,{},'',r.score?.toFixed(2)??'','',[],r.covered.length,r.people.length);
  add('Matched growth',null,{},'','',r.improvement?.toFixed(2)??'',[],r.paired.length,r.people.length);
  for(const x of r.people){
-  add('Learner',x,{},signalLabels[practical(x).key],x.score?.toFixed(1)??'',r.paired.includes(x)?(x.score-x.first.score).toFixed(1):'',x.scores);
+  add('Learner',x,{},signalLabels[practical(x).key],x.score?.toFixed(1)??'',r.paired.includes(x)?x.growth.toFixed(1):'',x.scores);
   for(const c of x.courses)add('Course',x,{courseId:c.id,day:c.day});
   for(const n of x.notes)add('Coaching',x,n);
   for(const p of x.activity)add('Work logged',x,p,displayStatus(p));
   for(const p of x.period)add('Review',x,p,'Reviewed',projectMean(p)?.toFixed(1)??'','',p.matches.map(m=>m.score));
-  for(const k of x.checks)add('Workplace check',x,{...k,sourceRef:k.source});
+  for(const k of x.checks)add('Workplace check',x,{...k,sourceRef:k.source},'Synthetic use or decision evidence');
  }
  return rows
 }

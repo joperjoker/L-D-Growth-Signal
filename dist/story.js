@@ -1,32 +1,60 @@
 'use strict';
-let guided=false,showIntro=true;
+let showIntro=true;
 const timeLabel=()=>displayDay(from)+' – '+displayDay(to);
 const exampleIntro=()=>`<section class="welcome banner"><canvas id="landscape" aria-hidden="true"></canvas>
 <div class="label">Workplace AI · Five learners</div>
 <p class="introTitle">A certificate records attendance.<br><em>A growth portfolio shows what someone can do.</em></p>
 <div class="introActions">${button("See Jamie's example",'jamie','primary')}${button('Hide introduction','dismissIntro','linkBtn')}</div></section>`;
-function workRecord(x,p,label){
- return `<div><div class="label">${label} · ${displayDay(p.day)}</div><blockquote>${esc(p.raw.split('\n\nAI working notes')[0])}</blockquote>${button('Inspect '+label.toLowerCase(),evidenceAction(p),'linkBtn')}</div>`
-}
+// A read-only walkthrough. Keep the real dashboard mounted, including scroll and filters.
 function arcStory(x){
- const base=x.period.find(p=>p.root==='work-7-0'),last=x.period.find(p=>p.root==='work-7-6');
- const note=x.notes.find(n=>n.project==='work-7-0'),aid=x.courses.find(c=>c.id==='lab-7-1');
- const check=x.checks.find(k=>k.project==='work-7-6');
- if(!base||!last)return `<article class="panel section"><h3>Jamie’s intake pilot</h3><p>The comparison needs both 2 November and 14 December 2026. The selected period is missing ${base?'the revision':last?'the baseline':'both samples'}.</p>${button('Show full example','jamie','outline')}</article>`;
- return `<article class="panel arc section" id="case" tabindex="-1">
- <div class="row"><div class="label">Jamie’s assignment · Intake pilot</div>${button('Close example','dismissIntro','linkBtn')}</div>
- <h2>Should we expand the pilot?</h2><p>Jamie had to advise the planning team whether shorter waiting times justified a wider rollout.</p>
- ${workRecord(x,base,'Baseline')}
- <div class="arcNote"><div class="label">What changed the brief</div>
- ${note?`<p><b>${displayDay(note.day)} · Coaching from ${note.by}</b></p><blockquote>“${note.note}”</blockquote><p>Jamie added a calculation and a warning about lower demand to the next intake recommendation.</p>`:'<p>Coaching note outside this period.</p>'}
- ${aid?`<p>${displayDay(aid.day)} · ${button(aid.title,'detail:'+aid.id,'linkBtn')} supplied the reconciliation sheet Jamie used to check the figures.</p>`:'<p>Course outside this period.</p>'}
- <a class="linkBtn" href="#framework/arc">How ARC connects practice and coaching</a></div>
- <div class="label">Revision · ${displayDay(last.day)}</div>
- <blockquote>“${esc(last.matches[2].quote)}”</blockquote>
- <p>Jamie recommended keeping the pilot in one team. Output verification moved from <b>${base.matches[2].score} to ${last.matches[2].score} / 5</b>.</p>
- ${check?`<p><b>${displayDay(check.day)} · Workplace check</b><br>${check.note} <small>${check.source} · ${check.by}, simulated</small></p>`:'<p>No workplace check for this project in the period.</p>'}
- <a href="#portfolio" class="primary">See the work in Portfolio</a></article>`
+ const [first,last]=x.pair,note=x.notes[0],aid=x.courses.find(c=>c.id==='lab-7-1'),check=x.checks[0];
+ const annotation=(label,text)=>`<p class="designNote"><b>${label}</b> ${text}</p>`;
+ const stage=(event,title,line,source,lesson)=>`<details class="caseStep">
+ <summary><time datetime="${event.day}">${displayDay(event.day,false)}</time><span><b>${title}</b><span>${line}</span></span></summary>
+ <div class="caseSource">${source}</div></details>${lesson}`;
+ const sample=p=>`<p>${esc(p.raw.split('\n\nAI working notes')[0])}</p><p><b>Output verification · Reviewed level ${p.matches[2].score}</b><br>“${esc(p.matches[2].quote)}”</p>`;
+ return `<div class="caseIntro"><div class="row"><strong>Should the intake pilot expand?</strong>
+ <label class="check"><input type="checkbox" id="designToggle">Learning design</label></div>
+ <p class="note">ARC · Assignment, relationships and course support. Open a step for evidence.</p></div>
+ <div class="caseSteps">
+ <p class="designNote"><b>Assessment for Learning · Dylan Wiliam</b><br>These notes explain the learning design. Only reviewed work earns a score.</p>
+ <details class="caseTarget"><summary>What good looks like · AI rubric</summary>
+ <p>Advise the planning team whether to expand. For level 4, demonstrate these five behaviours.</p>
+ ${criteria.map((label,i)=>`<p><b>${label}</b> · ${rubric[i][3]}.</p>`).join('')}</details>
+ ${annotation('Share the goal and success criteria.','Before the first brief, Jamie knows that a level 4 response checks the source and resolves the discrepancy.')}
+ ${stage(first,'First brief','Jamie proposed expanding on an unchecked 30% estimate.',sample(first),annotation('Design a task that elicits evidence.','The team needs a real recommendation. The brief reveals exactly where Jamie stopped checking.'))}
+ ${stage(note,'Supervisor question','What were the two waiting times, and did demand change?',`<p><b>${note.by} · Simulated</b></p><p>“${note.note}”</p>`,annotation('Give feedback that moves learning forward.','The 24 Nov note gives Jamie a next move for the revision. Recalculate the percentage and check whether volume fell.'))}
+ ${stage(aid,'Reconciliation aid','Jamie used the course sheet to check the intake log.',`<p><b>${aid.title}</b> · ${aid.materials}</p><p>${aid.outline}</p><p>Original mean 10 days · New mean 8 days · Reduction (10 − 8) ÷ 10 = 20%. Attendance earns no points.</p>`,annotation('Use peers as learning resources.','Example peer exchange during the review exercise · “I got 20% using ten days as my starting point. Which figure did you divide by?” Jamie can test the reasoning before revising.'))}
+ ${stage(last,'Revised brief','Jamie corrected the reduction to 20% and flagged lower volume.',sample(last)+`<p>${esc(last.validator)} · Simulated review<br>“${esc(last.feedback)}”</p>`,annotation('Elicit evidence again.','The repeat brief makes the changed reasoning visible. A peer can now question whether the comparison weeks had similar demand.'))}
+ ${stage(check,'Later decision','The team used the 20% figure and limited the pilot to one team.',`<p><b>${check.source}</b> · ${check.by} · Simulated</p><p>${check.note}</p>`,annotation('Help learners own their next step.','Jamie uses the self-assessment and reviewed trajectory below to choose the next independent check. Self-assessment earns no points.'))}
+ <details class="caseTarget"><summary>Jamie’s trajectory · Verification ${first.matches[2].score} to ${last.matches[2].score} / 5</summary>
+ <p>${comparisonLine(x.pair)}.</p>
+ ${table(['Review date','Verification / 5'],x.period.map(p=>[displayDay(p.day),p.matches[2].score]),'Jamie’s reviewed verification levels')}
+ <p><b>Self-assessment example · Unscored</b><br>“I corrected the percentage. Next time I’ll check demand before recommending expansion.”</p></details>
+ </div>`
 }
+function guidedStart(){
+ const example=summary(academy.map(makeProfile),'2026-11-02','2026-12-20'),jamie=example.people[0];
+ const controls=(back,next)=>`<div class="actions caseActions">${back?button(back[0],'case:'+back[1],'outline'):''}${button(next[0],next[1],'primary')}</div>`;
+ modal('Jamie’s example',`<p class="note">Synthetic demo · 2 Nov – 20 Dec 2026 · Filters unchanged</p>
+ <div id="walkthrough">
+ <section>${arcStory(jamie)}${controls(null,['See the work in Portfolio','case:1'])}</section>
+ <section hidden>${printSheet(jamie,jamie.pair,'2 Nov – 20 Dec 2026','casePair')}
+ ${controls(['Back to Growth',0],['See the next step in System','case:2'])}</section>
+ <section hidden><p>Across the five original learners, what should the academy do next?</p>
+ ${callToAction(example,true)}
+ ${controls(['Back to Portfolio',1],['Exit example','close'])}</section>
+ </div>`);
+ $('designToggle').onchange=()=>{$('walkthrough').classList.toggle('annotated',$('designToggle').checked)};
+ editor.addEventListener('close',()=>{$('walkthrough')?.remove()},{once:true})
+}
+function caseStep(index){
+ const screens=$('walkthrough').children;
+ for(let i=0;i<screens.length;i++)screens[i].hidden=i!==index;
+ $('modalHeading').textContent=['Jamie’s example','Jamie’s Portfolio','System · Next check'][index];
+ editor.scrollTop=0;$('modalHeading').focus({preventScroll:true})
+}
+
 const countText=(n,label)=>n+' '+label+(n===1?'':'s');
 function activityItems(t){
  const items=[
@@ -45,7 +73,7 @@ function periodSummary(){
  return `<section class="panel rollup"><div class="row"><div class="label">Reviewed capability · ${timeLabel()}</div><a class="linkBtn" href="#framework/scoring">How scoring works</a></div>
  <div class="numbers">
  <div>${current}<strong>${value(report.score,systemMode?2:1)} <small>/ 5</small></strong><small>${systemMode?report.covered.length+' of '+n+' learners · All pillars':report.skills.filter(s=>s.count).length+' of 5 pillars reviewed'}</small></div>
- <div>${systemMode?'Matched growth':'First to last'}<strong>${signed(report.improvement,systemMode?2:1)} <small>points</small></strong><small>${systemMode?report.paired.length+' of '+n+' learners · Two complete dates':report.paired.length?displayDay(report.events[0].day,false)+' – '+displayDay(report.events.at(-1).day,false):'Needs two complete dates'}</small></div>
+ <div>Matched growth<strong>${signed(report.improvement,systemMode?2:1)} <small>points</small></strong><small>${systemMode?report.paired.length+' of '+n+' learners · Matched reviews':report.paired.length?report.paired[0].pair.map(p=>displayDay(p.day,false)).join(' – '):'Comparability not established'}</small></div>
  <div>Reviewed assessments<strong>${report.events.length}</strong><small>${systemMode?report.active+' of '+n+' with reviewed work':countText(report.days.length,'review date')}</small></div></div>
  <div class="activitySummary">
  <ul aria-label="Activity and workplace evidence">
@@ -57,49 +85,73 @@ function periodSummary(){
 }
 function receipts(){
  const content=report.people.map(x=>`<h3>${x.profile.title}</h3><p>${countText(x.courses.length,'course')} · ${countText(x.notes.length,'coaching note')} · ${countText(x.activity.length,'project')} · ${countText(x.period.length,'review')}</p>
- ${x.checks.map(k=>`<p><b>${displayDay(k.day)} · ${k.source}</b><br>${k.note} <small>${k.by} · Simulated</small></p>`).join('')||'<p>No independent workplace check in this period.</p>'}
+ ${x.checks.map(k=>`<p><b>${displayDay(k.day)} · Workplace use or decision</b><br>${k.source}<br>${k.note} <small>${k.by} · Simulated</small></p>`).join('')||'<p>No independent workplace check in this period.</p>'}
  <details><summary>Activity and review dates</summary>${x.courses.map(c=>`<p>${displayDay(c.day)} · Course · ${esc(c.title)}</p>`).join('')}${x.notes.map(k=>`<p>${displayDay(k.day)} · Coaching · ${esc(k.note)}</p>`).join('')}${x.log.map(p=>`<p>${displayDay(p.day)} · ${displayStatus(p)} · ${esc(p.title)} · ${value(reviewed(p)?projectMean(p):null)}</p>`).join('')}</details>`).join('');
- modal('Evidence in this period',`<p>${timeLabel()} · All reviewer identities are simulated. A missing check does not mean the work went unused.</p>${content}`,button('Download CSV','csv','outline')+button('Close','close','primary'))
+ modal('Evidence in this period',`<p>${timeLabel()} · All reviewer identities are simulated. Dated workplace checks show use or a decision, not business impact. A missing check leaves use unknown.</p>${content}`,button('Download CSV','csv','outline')+button('Close','close','primary'))
 }
-function callToAction(){
- const step=nextStep(report);
- const links=(step.below||[]).map(x=>button(x.profile.title+' · '+value(x.scores[step.i]),'history:'+x.profile.id+':'+step.i,'linkBtn')).join('');
- return `<article class="panel decision"><div class="row decisionTitle"><h2>${step.title}</h2><a class="linkBtn" href="#framework/decisions">How we prioritise</a></div>
+function callToAction(data=report,example=false){
+ const step=nextStep(data);
+ const links=(step.below||[]).map(x=>example?`<span>${x.profile.title} · ${value(x.scores[step.i])}</span>`:button(x.profile.title+' · '+value(x.scores[step.i]),'history:'+x.profile.id+':'+step.i,'linkBtn')).join('');
+ return `<article class="panel decision"><div class="row decisionTitle"><h2>${step.title}</h2>${example?'':'<a class="linkBtn" href="#framework/decisions">How we prioritise</a>'}</div>
  <div class="pair"><div><h3>Evidence</h3><p>${step.why}</p>
  ${links?`<div class="peopleLinks">${links}</div>`:''}</div>
- <div class="followup"><h3>Next check</h3><p>${step.check}</p></div></div></article>`
+ <div class="followup"><h3>Next check · Team supervisor</h3><p>${step.check}</p>
+ <p class="note"><b>If work is missing,</b> agree a practice task and a review date. <b>Below level 4?</b> Model the missed step, then review a fresh attempt.</p></div></div></article>`
 }
-function guidedStart(){
- state.active=7;range='all';dimension=-1;guided=true;showIntro=false;save();render();
- const target=$('case');if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'start'})}
-}
-function printSheet(x,pair){
+function printSheet(x,pair,period=timeLabel(),id='sheet'){
+ if(pair.length!==2||pair[0].owner!==x.profile.id||!sameTask(...pair))return '';
+ // Print only canonical, authored passages. Never pull text from a browser record.
+ const original=makeProfile(profileBio(x.profile));
+ const printable=pair.map(p=>{
+  const source=original.projects.find(s=>s.id===p.root&&s.day===p.day);
+  return p.seed===true&&source&&source.raw===p.raw&&source.matches.every((m,i)=>m.quote===p.matches[i].quote&&m.score===p.matches[i].score)?source:null
+ });
  const checks=x.checks.filter(k=>pair.some(p=>p.root===k.project));
- return `<article id="sheet" class="panel sheet"><div class="label">Growth Signal · Synthetic demo · Reviewed pair</div>
- <h2>${x.profile.title} · ${profileBio(x.profile).role}</h2><p>${profileBio(x.profile).series} · ${timeLabel()}</p>
- <div class="pair samples">${pair.map((p,i)=>`<article><div class="label">${i?'Later work':'Earlier work'} · ${displayDay(p.day)}</div><h3>${p.seed?esc(p.title):'Private work sample'}</h3><p>Reviewed · ${value(projectMean(p))} / 5</p>
- ${p.seed?`<blockquote>${esc(p.raw.split('\n\nAI working notes')[0])}</blockquote><b>Output verification</b><p>“${esc(p.matches[2].quote)}”</p>`:'<p>Local text and identifying details withheld.</p>'}</article>`).join('')}</div>
+ return `<article id="${id}" class="panel sheet"><div class="label">Growth Signal · Synthetic demo · Reviewed pair</div>
+ <h2>${original.title} · ${profileBio(x.profile).role}</h2><p>${period}</p><p class="note">Comparable · ${comparisonLine(pair)}</p>
+ <div class="pair samples">${pair.map((p,i)=>`<article><div class="label">${i?'Later work':'Earlier work'} · ${displayDay(p.day)}</div><h3>${printable[i]?esc(printable[i].title):'Private work sample'}</h3><p>Reviewed · ${value(projectMean(p))} / 5</p>
+ ${printable[i]?`<blockquote>${esc(printable[i].raw.split('\n\nAI working notes')[0])}</blockquote><b>Output verification</b><p>“${esc(printable[i].matches[2].quote)}”</p>`:'<p>Local text and identifying details withheld.</p>'}</article>`).join('')}</div>
  <div class="wide">${printTable(pair)}</div>
- <h3>Independent workplace evidence</h3>${checks.map(k=>`<p>${displayDay(k.day)} · ${k.source}<br>${k.note} <small>${k.by}</small></p>`).join('')||'<p>No independent check for this pair in the selected period.</p>'}
- <p class="note">All reviewers and workplace observers are simulated. Scores describe these samples. They cannot establish a course effect.</p></article>`
+ <h3>Workplace use or decision</h3>${checks.map(k=>`<p>${displayDay(k.day)} · ${k.source}<br>${k.note} <small>${k.by}</small></p>`).join('')||'<p>No independent check for this pair in the selected period.</p>'}
+ <p class="note">These checks document use, not business impact. All reviewers and workplace observers are simulated. Scores describe these samples. They cannot establish a course effect.</p></article>`
 }
 function printTable(pair){
  return `<table class="evidenceGrid"><thead><tr><th>AI pillar</th><th>Earlier</th><th>Later</th></tr></thead><tbody>${criteria.map((label,i)=>`<tr><th scope="row">${label}</th><td>${pair[0].matches[i].score}</td><td>${pair[1].matches[i].score}</td></tr>`).join('')}</tbody></table>`
 }
 function portfolio(){
- const x=report.people[0],pair=eligiblePair(x);
+ const x=report.people[0],pair=x.pair;
  $('heading').innerHTML=headline('Portfolio',button('Switch learner','profiles')+button('Log work evidence','quick'));
  $('page').innerHTML=calendar()+
  (pair.length?`<section class="preview"><div class="row"><div><h2>Print preview</h2><p class="note">Only this reviewed pair prints. Local text, notes and files stay private.</p></div>${button('Print or save PDF','print','outline','print')}</div>${printSheet(x,pair)}
  <div class="actions">${pair.map((p,i)=>button(i?'Inspect later evidence':'Inspect earlier evidence',evidenceAction(p),'linkBtn')).join('')}</div></section>`:
- `<article class="panel section"><h2>No comparable pair in this period</h2><p>Two distinct, fully reviewed, comparable projects on separate dates are required. Unreviewed work stays in the log.</p>${range!=='all'?button('Show all dates','range:all'):''}</article>`)+`<div class="nextView"><a class="linkBtn" href="#learner">Back to Growth</a><a class="primary" href="#system">See what to do next in System</a></div>` +`<details class="panel breakdown" id="portfolioActivity"><summary>Scores and activity for this period</summary>${periodSummary()}${signalCard(x)}</details>`+logPanel(false);
+ `<article class="panel section"><h2>Comparability not established</h2><p>Use two complete, reviewed projects on different dates with the same task family, rubric, difficulty and assistance. Unmatched work stays in the log.</p>${range!=='all'?button('Show all dates','range:all'):''}</article>`)+`<div class="nextView"><a class="linkBtn" href="#learner">Back to Growth</a><a class="primary" href="#system">See what to do next in System</a></div>` +`<details class="panel breakdown" id="portfolioActivity"><summary>Scores and activity for this period</summary>${periodSummary()}${signalCard(x)}</details>`+logPanel(false);
 }
-function quickLog(linked){
- const key='quick:'+course.id;
- const existing=state.drafts[key];
- const unused=workExamples.find(s=>!isDuplicate(projects,s.raw));
- const data={...(existing||{...unused,day:dateKey()})};if(linked)data.courseId=linked;
- modal('Log work evidence',`<p>${course.title} · ${existing?'Draft restored.':unused?'Synthetic example.':'New entry.'} Use anonymised work only.</p>
+let logKey,logMode,linkedCourse;
+function chooseLog(linked=''){
+ linkedCourse=linked;
+ const available=workExamples.some(s=>!isDuplicate(projects,s.raw));
+ const drafts=Object.keys(state.drafts).filter(k=>['own','demo','quick'].includes(k.split(':')[0])&&k.split(':')[1]===String(course.id));
+ modal('Log work evidence',`<p>${course.title} · Only reviewed work affects scores.</p>
+ <div class="logChoice">
+ ${available?button('Try the synthetic example','beginLog:demo','primary'):'<p>All example samples have already been logged.</p>'}
+ ${button('Log my own','beginLog:own','outline')}</div>
+ <p class="note">Use anonymised text. Drafts and work stay in this browser.</p>
+ ${drafts.map(k=>button('Resume '+({own:'personal',demo:'synthetic',quick:'earlier'})[k.split(':')[0]]+' draft '+(k.split(':')[2]||'1'),'resumeLog:'+k,'linkBtn')).join('')}
+ ${Object.keys(state.drafts).filter(k=>k===course.id+':work'||k.startsWith(course.id+':entry:')).map((k,i)=>button('Resume '+({own:'personal',demo:'synthetic'}[k.split(':')[2]]||'earlier')+' assessment '+(i+1),'resumeFull:'+k,'linkBtn')).join('')}`)
+}
+function quickLog(mode,resume=''){
+ logMode=mode;
+ const base=mode+':'+course.id;
+ // Never overwrite a saved draft merely by starting a fresh entry.
+ logKey=resume||base;
+ if(!resume&&state.drafts[base]){
+  let i=2;
+  while(state.drafts[base+':'+i])i++;
+  logKey=base+':'+i
+ }
+ const data=resume?{...state.drafts[logKey]}:{day:dateKey(),...(mode==='demo'?workExamples.find(s=>!isDuplicate(projects,s.raw)):{})};
+ if(linkedCourse)data.courseId=linkedCourse;
+ modal('Log work evidence',`<p>${course.title} · ${resume?'Draft restored.':mode==='demo'?'Synthetic example.':'Your own entry.'} Use anonymised work only.</p>
  ${field('quickTitle','Project title',data.title||'')}
  ${field('quickRaw','Work sample',data.raw||'',3,12000)}
  <div class="excerptBox">${field('quickQuote','Exact excerpt from the work sample',data.quote||'',3,2000)}
@@ -112,7 +164,7 @@ function quickLog(linked){
  <div id="suggestions"></div>${button('View AI rubric','rubric','linkBtn')}
  </details>
  <p class="note">Save locally, then submit for a simulated review. Only reviewed work affects scores.</p>
- ${button(state.drafts[course.id+':work']?'Resume full assessment draft':'Use full assessment or upload a file','advanced','linkBtn')}`,button('Discard draft','discardQuick','linkBtn')+button('Save self-assessment','quickSave','primary'));
+ ${button('Use full assessment or upload a file','advanced','linkBtn')}`,button('Discard draft','discardQuick','linkBtn')+button('Save self-assessment','quickSave','primary'));
  const update=()=>{
   const raw=val('quickRaw'),quote=val('quickQuote'),rows=quickRatings(raw,quote);
   const count=rows.filter(m=>m.score).length;
@@ -123,7 +175,7 @@ function quickLog(linked){
   $('suggestions').innerHTML=criteria.map((n,i)=>`<p>${n} · <b>${value(rows[i].score)}</b></p>`).join('')
  };
  update();
- editor.oninput=()=>{update();state.drafts[key]=quickData();save()}
+ editor.oninput=()=>{update();state.drafts[logKey]=quickData();save()}
 }
 function quickData(){
  return {title:val('quickTitle'),raw:val('quickRaw'),quote:val('quickQuote'),day:val('quickDate'),courseId:val('quickCourse'),coaching:val('quickCoach')}
@@ -139,6 +191,6 @@ function quickSave(){
   $('quickDate').closest('details').open=true;return error('Choose a valid date on or after the linked course.','quickDate')
  }
  const p={...data,coachingDay:day,id:uid(),day,date:displayDay(day),logged:new Date().toISOString(),status:'Self-assessed',method:'Local rules',matches,initial:structuredClone(matches),applied:null,history:[]};
- projects.push(p);projects.sort(chron);delete state.drafts['quick:'+course.id];save();render();
+ projects.push(p);projects.sort(chron);delete state.drafts[logKey];save();render();
  showProject(p.id,false,true)
 }

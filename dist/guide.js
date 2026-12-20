@@ -98,7 +98,7 @@ function guideContent(){
  <details class="guideFold"><summary>From self-assessment to review</summary>
  <p>Log an anonymised work sample and quote the relevant passage exactly. The short form uses local wording rules. The full form can use an available on-device model. Both produce suggestions that may be wrong.</p>
  <p>A simulated reviewer can adjust a supported level, confirm the evidence or ask for revision. Pending submissions and feedback carry no points. A blank pillar means there is insufficient evidence to rate it. It is never scored as zero.</p>
- <p>The Portfolio compares two complete, reviewed projects on different dates. Reviewers must confirm a similar task, difficulty and level of assistance. The print sheet omits local work text, personal notes and filenames. All identities are simulated.</p></details>`)+
+ <p>The Portfolio compares two complete, reviewed projects on different dates. The same learner must have two distinct projects with a verified task family, rubric version, difficulty and assistance in common. A historical checkbox alone cannot establish a match. The print sheet omits local work text, personal notes and filenames. All identities are simulated.</p></details>`)+
  guideSection('arc','How do people learn through work?',`
  <p>ARC brings together <b>assignments, relationships and courses</b>. Start with a decision someone needs to make. Design the practice, feedback and support around that decision.</p>
  <dl class="guideTerms">
@@ -109,6 +109,7 @@ function guideContent(){
  <div class="guideExample"><div class="label">The revised brief · 14 December</div>
  <blockquote>“${example.matches[2].quote}”</blockquote>
  <p>Jamie also flagged lower volume. The 17 December meeting minutes confirm the team used the corrected figure and kept the pilot in one team.</p></div>
+ <p>The optional Learning design notes in Jamie’s example adapt Dylan Wiliam’s five Assessment for Learning strategies to workplace practice. See <a href="https://ascd.org/el/articles/classroom-assessment-minute-by-minute-day-by-day">Classroom Assessment, Minute by Minute, Day by Day</a>.</p>
  <details class="guideFold"><summary>How 70-20-10 informs the design</summary><p>The familiar 70-20-10 heuristic prompts a designer to plan for experience, learning from others and formal instruction. The numbers set no quotas, weights or targets here. The sequence cannot tell us how much each activity contributed.</p></details>`)+
  guideSection('rubric','What does AI competency look like?',`
  <p>Each pillar describes a different part of the work. Open a pillar to see the observable behaviours at levels 1 to 5. Level 4 is the academy’s illustrative target for each pillar.</p>
@@ -116,17 +117,17 @@ function guideContent(){
  guideSection('scoring','How scoring works',`
  <p><b>Reviewed score.</b> Use the latest supported review for each pillar within the selected dates. A partial review updates only the pillars it covers. Average the five levels only when all five are available.</p>
  <p><b>Academy score.</b> Average the complete learner profiles, giving each person equal weight. Someone who logs more work does not get more weight.</p>
- <p><b>Matched growth.</b> For each learner, subtract the first reviewed daily profile from the final one in the period. Both profiles must be complete and the dates must differ. Average those changes. Check the denominator before drawing conclusions.</p>
+ <p><b>Matched growth.</b> Use the pair shown in each learner’s Portfolio. Subtract the earlier complete project mean from the later one and average the differences once per learner. Jamie’s two intake briefs take priority if they match. Otherwise use the first and last eligible dates in the most recent matching group with a pair. Unmatched reviews can update current capability without entering growth. Check the denominator before drawing conclusions.</p>
  ${guideWorkedExample()}
  <details class="guideFold"><summary>Dates, trends and project counts</summary>
  <p>Dates are inclusive and use Singapore time. Preset periods end on 20 December 2026 or the latest academy record, whichever is later. Custom dates use your selection. Same-day reviews follow the time they were saved.</p>
  <p>The trend uses the evidence available up to each day within the window. Its contributors can change. The project mean weights each complete assessment equally, including reassessments. A project can therefore have multiple reviews but counts once in the activity total.</p></details>
  <details class="guideFold" id="coursePairs"><summary>How course comparisons are selected</summary>
- <p>A course comparison uses the last complete review before the course and the first subsequent complete review of a different, explicitly linked project. Both must occur in the selected window. Compare the course’s target pillar, or the project mean if there is no target. A difference cannot establish a course effect.</p></details>`)+
+ <p>A course comparison uses the last complete review with verified conditions before the course and the first matching review of a different, explicitly linked project after it. Both must occur in the selected window. Compare the course’s target pillar, or the project mean if there is no target. A difference cannot establish a course effect.</p></details>`)+
  guideSection('change','Sustained change under the demo rule',`
  <p>One strong project may be unusually familiar. The academy looks for repeated evidence on comparable work before calling a change sustained.</p>
  <ol class="guideSteps">
- <li>Take the latest review of each project in the period. Keep complete, comparable projects. On a shared date, use only the latest qualifying project.</li>
+ <li>Group complete reviews by learner, task family, rubric, difficulty and assistance. Use the latest reviewed version per project and the latest qualifying project per date in each group. Choose the most recent group with four suitably spaced dates, regardless of score.</li>
  <li>Average the first two projects for the baseline. Use the latest project and the nearest earlier follow-up at least seven days before it. Both follow-ups must come after the baseline.</li>
  <li>Both follow-ups must move by at least <b>0.6 points</b> in the same direction. At least two of the same pillars must move by a full level in that direction on both occasions.</li></ol>
  <p>Fewer than four suitable dates means insufficient evidence. If the latest result returns to baseline, the label is “No net change”. Other changes that miss the rule fall below threshold.</p>
