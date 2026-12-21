@@ -59,6 +59,12 @@ The bundled samples have authored scores. The short flow uses local wording rule
 Only use synthetic, non-confidential material. Extracted text, drafts, feedback and scores stay in the current browser profile. Learner switching and reviews simulate roles without authentication or cross-device synchronisation. Earlier local course-specific work can be reassessed separately. Its original marks are excluded from the common rubric.
 
 
+### Older work and exports
+
+Use **Check older work** when a project has no saved source. Uncertain work stays in this browser, outside the review queue, score calculations, comparisons and exports. Check the original text and earlier versions, then choose **Practice example** for adapted examples or **My own work** for personal evidence. You can revisit these choices in **Browser storage**. A source change preserves the dates and review status. Known practice examples stay separate.
+
+**Download CSV** and **Copy CSV** use the same report and reporting dates. If a mobile browser blocks downloads, copy the CSV. If automatic copying is unavailable, the site offers selectable text.
+
 ## Third-party assets
 
 The fonts in `dist/fonts` include their SIL Open Font Licences. Mozilla PDF.js 5.6.205 in `dist/vendor` is distributed under the included Apache 2.0 licence.

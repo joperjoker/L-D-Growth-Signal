@@ -24,9 +24,7 @@ let storageOK=true,state,readFailed=false;
 try{
  const stored=localStorage.getItem(storageKey),previous=localStorage.getItem('growthsignal.v2');
  state=stored?upgradeDemo(JSON.parse(stored)):previous?migrate(JSON.parse(previous)):fresh();
- for(const profile of state.profiles)for(const p of profile.projects){
-  if(!p.seed&&p.demo==null&&[p,...(p.history||[])].some(v=>v.demo||originalExample(v)))p.demo=true
- }
+ for(const profile of state.profiles)profile.projects.forEach(prepareOrigin)
 }catch{state=fresh();storageOK=false;readFailed=true}
 let course,projects,route,systemMode,toastTimer,dimension=-1,report;
 let range='all',from='',to='',customFrom='',customTo='';
@@ -41,15 +39,20 @@ function save(){
 const value=(n,d=1)=>n==null?'—':fmt(n,d);
 const signed=(n,d=1)=>n==null?'—':(n>0?'+':'')+fmt(n,d);
 const go=dest=>{if(location.hash==='#'+dest){render();$('main').focus();scrollTo(0,0)}else location.hash=dest};
-const pending=()=>state.profiles.flatMap(c=>c.projects.filter(p=>p.status==='In review').map(p=>[c,p]));
+const pending=()=>state.profiles.flatMap(c=>c.projects.filter(p=>!needsOrigin(p)&&p.status==='In review').map(p=>[c,p]));
 const activeLearner=()=>identity(course);
 function applyPrefs(){
  document.documentElement.classList.toggle('large',state.large);
  document.body.classList.toggle('strong',state.contrast)
 }
 function button(txt,action,style='outline',glyph=''){return `<button type="button" class="${style}" data-action="${action}">${glyph?icon(glyph):''}${esc(txt)}</button>`}
+function originNotice(){
+ const count=originEntries().filter(({p})=>needsOrigin(p)).length;
+ if(!count)return '';
+ return `<div class="originNotice row"><p>${count===1?'1 older project is':count+' older projects are'} excluded from reports until you confirm the source.</p>${button('Check older work','origins','linkBtn')}</div>`
+}
 function headline(title,actions=''){
- return `<div class="row headline"><div><h1>${title}</h1><p>${systemMode?'System · Five synthetic learners':`${button(course.title,'bio:'+course.id,'who','person')} · ${profileBio(course).role} · ${tenure(course)}`}</p></div><div class="actions">${actions}</div></div>${storageOK?'':'<p class="warn">Browser storage unavailable. Changes last only in this tab.</p>'}`
+ return `<div class="row headline"><div><h1>${title}</h1><p>${systemMode?'System · Five synthetic learners':`${button(course.title,'bio:'+course.id,'who','person')} · ${profileBio(course).role} · ${tenure(course)}`}</p></div><div class="actions">${actions}</div></div>${storageOK?'':'<p class="warn">Browser storage unavailable. Changes last only in this tab.</p>'}${originNotice()}`
 }
 function calendar(){
  return `<div class="range"><div class="switch" role="group" aria-label="Date range">${[['all','All time'],['30','30 days'],['14','14 days'],['custom','Custom']].map(([v,t])=>`<button data-action="range:${v}" aria-pressed="${range===v}">${t}</button>`).join('')}</div><span>${range==='14'||range==='30'?'Reporting window · ':''}${displayDay(from)} – ${displayDay(to)}</span></div>`
@@ -156,7 +159,7 @@ const periodProjects=()=>report.people[0].activity;
 function logPanel(short){
  const ordered=periodProjects().slice().reverse();
  const practice=projects.filter(p=>p.demo).sort((a,b)=>chron(b,a));
- return `<article class="panel section"><div class="row"><h3>${short&&ordered.length>3?'Recent projects · 3 of '+ordered.length:'Projects · '+ordered.length}</h3>${short?'<a class="linkBtn" href="#portfolio">View Portfolio</a>':button('Download CSV','csv','tablebtn')}</div>
+ return `<article class="panel section"><div class="row"><h3>${short&&ordered.length>3?'Recent projects · 3 of '+ordered.length:'Projects · '+ordered.length}</h3>${short?'<a class="linkBtn" href="#portfolio">View Portfolio</a>':csvLink('tablebtn')}</div>
  ${projectRows((short?ordered.slice(0,3):ordered).map(p=>[course,p]))||'<p class="note">No projects in this period.</p>'}${short?'<a class="linkBtn" href="#projects">View project log</a>':''}
  ${practice.length?`<details><summary>Practice examples · All dates (${practice.length})</summary><p class="note">Excluded from scores, comparisons and exports.</p>${projectRows(practice.map(p=>[course,p]))}</details>`:''}</article>`;
 }
@@ -202,18 +205,19 @@ function academyInsight(){
  return `<article class="insightSummary"><h3>${ready} of ${report.covered.length} fully assessed learners reached level 4 in every pillar</h3><p>${value(report.projectScore,2)} / 5 across ${countText(n,'complete review')}. ${countText(report.events.length-n,'partial review')}. </p>${button('Inspect dated assessments','assessments','linkBtn')}</article>`
 }
 function manager(){
- const queue=pending(),local=state.profiles.flatMap(c=>c.projects.filter(p=>!p.seed&&p.status!=='In review').map(p=>[c,p])).sort((a,b)=>chron(b[1],a[1]));
+ const queue=pending(),local=state.profiles.flatMap(c=>c.projects.filter(p=>!p.seed&&!needsOrigin(p)&&p.status!=='In review').map(p=>[c,p])).sort((a,b)=>chron(b[1],a[1]));
  const reviews=route==='reviews';
  $('heading').innerHTML=headline(reviews?'Project reviews':'What should we do next, and why?',reviews?button('Back to System','system'):button('Review queue · All dates ('+queue.length+')','reviews'));
  $('page').innerHTML=reviews?`<article class="panel"><h3>Awaiting review · ${queue.length}</h3><p class="muted">Reviewer identities are simulated. Check each exact passage before confirming a rating. A review adds a dated assessment to the correct learner’s history.</p>${queue.length?projectRows(queue,true):'<div class="empty"><p>No pending reviews. Submit a project from the learner view to try the review process.</p><a class="outline" href="#learner">Open learner view</a></div>'}</article>
  <article class="panel section"><h3>Other local projects</h3>${local.length?projectRows(local,true):'<p class="muted">New projects will appear here.</p>'}</article>`:
  calendar()+callToAction()+periodSummary()+`<div class="columns learnerGrid">${graphBox()}${skills()}</div>`+
- `<div class="row breakdownHead"><h2>Explore the evidence</h2>${button('Download CSV','csv','tablebtn','table')}</div>
+ `<div class="row breakdownHead"><h2>Explore the evidence</h2>${csvLink('tablebtn','table')}</div>
  <details id="byLearner" class="panel breakdown"><summary>Learners and pillar scores · ${report.people.length}</summary>${roster()}${academyInsight()}</details>
  ${signalTeam()}
  <details id="byCourse" class="panel breakdown courseFollow"><summary>Courses and follow-up · ${report.totals.courses}</summary><p>Only matched reviews are shown. An observed change cannot establish a course effect. <a href="#framework/scoring/courses">How pairs are selected</a></p>${interventions()}</details>`
 }
 function render(){
+ if(exportUrl){URL.revokeObjectURL(exportUrl);exportUrl=null}
  applyPrefs();
  route=location.hash.slice(1);
  if(['problem','evidence','limits','learner-07'].includes(route)){location.replace('framework.html#'+route);return}
@@ -250,9 +254,25 @@ function progressTable(){
  $('tableContent').innerHTML='<p>'+timeLabel()+'</p>'+periodTable(report)+'<p>Daily snapshots in Singapore time. The contributor count excludes missing scores.</p><div class="wide">'+table(['Assessment date','Mean','Contributors','Assessments'],rows,'Scores by date')+'</div>';
  $('tables').showModal()
 }
-function csv(){
- const content=toCSV(report);
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'text/csv'}));a.download=(systemMode?'academy':'learner-'+course.id)+'-'+from+'-to-'+to+'.csv';document.body.append(a);a.click();a.remove();toast('CSV prepared for '+timeLabel()+'.');setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+// Keep one native download link per report. The browser handles the tap.
+let exportUrl=null;
+function csvLink(style,glyph=''){
+ if(!exportUrl)exportUrl=URL.createObjectURL(new Blob([toCSV(report)],{type:'text/csv;charset=utf-8'}));
+ const name=(systemMode?'academy':'learner-'+course.id)+'-'+from+'-to-'+to+'.csv';
+ return `<span class="csvActions"><a class="${style}" href="${exportUrl}" download="${esc(name)}">${glyph?icon(glyph):''}Download CSV</a>${button('Copy CSV','copyCSV','linkBtn')}</span>`
+}
+async function copyCSV(){
+ const text=toCSV(report);
+ try{
+  await navigator.clipboard.writeText(text);
+  if(editor.open){
+   const copy=editor.querySelector('[data-action="copyCSV"]');
+   if(copy){copy.textContent='Copied';setTimeout(()=>copy.textContent='Copy CSV',2500)}
+  }else toast('CSV copied.')
+ }catch{
+  modal('Copy CSV','<p>Automatic copying is unavailable. Select and copy the CSV below.</p><textarea readonly aria-label="CSV for this period" id="csvText" rows="7"></textarea>',button('Close','close','primary'));
+  $('csvText').value=text;$('csvText').select()
+ }
 }
 function dayView(day){
  const selected=report.events.filter(p=>!day||p.day===day);

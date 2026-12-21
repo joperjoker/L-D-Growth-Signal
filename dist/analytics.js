@@ -25,8 +25,9 @@ function evidenceVersion(version,owner,root){
 }
 // Learner-entered examples can be reviewed for practice. Keep the whole
 // project, including older versions, outside the reporting data set.
-const reportingProjects=profile=>profile.projects.filter(p=>!p.demo);
-const historyOf=profile=>reportingProjects(profile).flatMap(p=>[...(p.history||[]),p].map(version=>evidenceVersion(version,profile.id,p.id))).sort(chron);
+const needsOrigin=p=>p.legacyOrigin===true&&p.demo==null;
+const reportingProjects=profile=>profile.projects.filter(p=>!p.demo&&!needsOrigin(p));
+const historyOf=profile=>reportingProjects(profile).flatMap(p=>[...(p.history||[]),p].map(version=>evidenceVersion(p.legacyOrigin?{...version,demo:p.demo}:version,profile.id,p.id))).sort(chron);
 const names=id=>'Learner '+String(id).padStart(2,'0');
 function skillState(rows){
  const latest=criteria.map((_,i)=>rows.findLast(p=>observed(p.matches[i].score)));
@@ -200,7 +201,7 @@ const assistanceLevels={independent:'independent drafting',guided:'guided drafti
 const comparisonRubric='AI pillars v1';
 function comparisonKey(p){
  const c=p.comparison;
- if(p.demo||!p.root||!p.day||p.owner==null||!reviewed(p)||p.comparable!==true||projectMean(p)==null||
+ if(p.demo||needsOrigin(p)||!p.root||!p.day||p.owner==null||!reviewed(p)||p.comparable!==true||projectMean(p)==null||
     c?.verified!==true||c.rubric!==comparisonRubric||!Object.hasOwn(families,c.family)||
     !Object.hasOwn(difficulties,c.difficulty)||!Object.hasOwn(assistanceLevels,c.assistance))return null;
  return JSON.stringify([p.owner,c.family,c.rubric,c.difficulty,c.assistance])
@@ -296,6 +297,15 @@ const workExamples=[{title:'Intake log check',raw:logSample,quote:logQuote},{tit
 // v9 did not store origin. Only recognise exact built-in examples, never
 // infer the learner's intent from a title, score or partial excerpt.
 const originalExample=p=>workExamples.some(e=>p.title===e.title&&p.raw===e.raw);
+// Older local projects may have started as edited samples. Keep them intact
+// and outside reporting until their owner identifies the source.
+function prepareOrigin(p){
+ if(p.seed||p.demo!=null||(p.legacyOrigin&&p.demo===null))return;
+ if([p,...(p.history||[])].some(v=>v.demo||originalExample(v))){
+  p.demo=true;
+  delete p.legacyOrigin
+ }else p.legacyOrigin=true
+}
 function fileStartingPoint(data){
  const sample=data.b?{raw:sampleCourse,title:'Reviewing AI-assisted decisions'}:workExamples.find(e=>e.raw===data.raw);
  if(sample&&data.raw===sample.raw&&!data.files)return {raw:'',title:data.title===sample.title?'':data.title};

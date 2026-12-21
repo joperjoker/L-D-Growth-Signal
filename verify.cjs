@@ -371,7 +371,9 @@ console.log('Framework topics, rubric, reporting windows and source context veri
  const noop=()=>{},element=()=>({addEventListener:noop,focus:noop,scrollIntoView:noop,classList:{toggle:noop}});
  const nodes=Object.fromEntries(['editor','prefs','storage','tabs','main','page','heading','topic-scoring'].map(id=>[id,element()]));
  const listeners={},location={hash:'#system'};
- const context=vm.createContext({location,matchMedia:()=>({matches:false}),scrollTo:noop,scrollY:0,localStorage:{getItem:()=>null},
+ const downloads=new Map();
+ const urls={createObjectURL:blob=>{const url='blob:report';downloads.set(url,blob);return url},revokeObjectURL:url=>downloads.delete(url)};
+ const context=vm.createContext({location,URL:urls,Blob,matchMedia:()=>({matches:false}),scrollTo:noop,scrollY:0,localStorage:{getItem:()=>null},
   document:{body:element(),documentElement:element(),querySelectorAll:()=>[],querySelector:element,
    addEventListener:noop,getElementById:id=>nodes[id]||null},
   window:{addEventListener:(event,handler)=>{listeners[event]=handler}},
@@ -394,6 +396,12 @@ console.log('Framework topics, rubric, reporting windows and source context veri
  for(const [window,expected] of [['all',[27,5,27,15,1,3]],['14',[6,1,6,4,0,3]]]){
   vm.runInContext("range='"+window+"';render()",context);
   const csv=vm.runInContext('exportRows(report)',context);
+  const href=nodes.page.innerHTML.match(/href="(blob:[^"]+)" download="academy-([^"]+)\.csv"/);
+  assert.equal(href[2],vm.runInContext("from+'-to-'+to",context));
+  const exported=vm.runInContext('toCSV(report)',context);
+  assert.equal(downloads.get(href[1]).size,Buffer.byteLength(exported));
+  downloads.get(href[1]).text().then(text=>assert.equal(text,exported));
+  assert.match(nodes.page.innerHTML,/data-action="copyCSV"/);
   const totals=['Review','Matched growth','Work logged','Course','Coaching','Workplace check'].map((unit,i)=>i===1?csv[2][16]:csv.filter(row=>row[2]===unit).length);
   assert.deepEqual(totals,expected);
   const html=vm.runInContext('periodTable(report)',context);
@@ -450,4 +458,60 @@ console.log('Framework topics, rubric, reporting windows and source context veri
  assert.equal(run('report.score'),5);
  assert.notEqual(metrics(),baseline);
  console.log('Reviewed practice save, history and reload stay out of learner and academy metrics, comparisons and CSV.');
+
+ // Simulate an old reviewed project with edited text and no origin flags.
+ const earlier=structuredClone(trial);
+ delete earlier.demo;
+ earlier.history.forEach(v=>delete v.demo);
+ earlier.title='Earlier edited work';
+ earlier.raw+='\nEdited before the source was recorded.';
+ const oldRecord=JSON.parse(initialState);
+ const owner=oldRecord.profiles.find(p=>p.id===12);
+ owner.projects.push(earlier);
+ const exact=structuredClone(earlier);
+ exact.id='original-in-history';
+ Object.assign(exact.history[0],run('workExamples[0]'));
+ owner.projects.push(exact);
+ const provisional={...earlier,id:'unreviewed',title:'Earlier draft',status:'Self-assessed',history:[]};
+ owner.projects.push(provisional);
+ context.legacyData=JSON.stringify(oldRecord);
+ const reload=()=>run('state=upgradeDemo(JSON.parse(legacyData));for(const profile of state.profiles)profile.projects.forEach(prepareOrigin);render()');
+ reload();
+ assert.equal(metrics(),baseline);
+ assert.equal(run('originEntries().length'),2);
+ assert.equal(run("projects.find(p=>p.id==='original-in-history').demo"),true);
+ assert.match(nodes.heading.innerHTML,/2 older projects/);
+ run('checkOrigins()');
+ assert.match(nodes.editor.innerHTML,/Earlier edited work/);
+ assert.doesNotMatch(nodes.editor.innerHTML,/original-in-history/);
+ nodes.origin0={value:'practice'};
+ nodes.origin1={value:'unknown'};
+ run('saveOrigins()');
+ context.legacyData=persisted;reload();
+ assert.equal(metrics(),baseline);
+ assert.equal(run('originEntries().filter(({p})=>needsOrigin(p)).length'),1);
+ nodes.origin1.value='personal';
+ run('saveOrigins()');
+ assert.equal(run("report.events.some(p=>p.id==='unreviewed')"),false);
+ assert.equal(run("report.people[0].activity.some(p=>p.id==='unreviewed')"),true);
+ nodes.origin0.value='personal';
+ run('saveOrigins()');
+ context.legacyData=persisted;reload();
+ assert.equal(run('report.score'),5);
+ assert.equal(run('report.events.filter(p=>p.root==="trial-id").length'),1);
+ assert.equal(run("toCSV(report).includes('Earlier edited work')"),false);
+ const restored=JSON.parse(persisted).profiles.find(p=>p.id===12).projects.find(p=>p.id==='trial-id');
+ const {demo,legacyOrigin,...untouched}=restored;
+ assert.equal(demo,false);
+ assert.deepEqual(untouched,earlier);
+ nodes.origin0.value='unknown';nodes.origin1.value='unknown';
+ run('saveOrigins()');
+ assert.equal(metrics(),baseline);
+ // With clipboard access unavailable, the manual selection matches the same report.
+ let selected=false;
+ nodes.csvText={select:()=>{selected=true}};
+ run('copyCSV()');
+ assert.equal(selected,true);
+ assert.equal(nodes.csvText.value,run('toCSV(report)'));
+ console.log('Older work remains separate until classified. Choices survive reload without changing reviews or evidence.');
 }

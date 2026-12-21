@@ -87,7 +87,7 @@ function receipts(){
  const content=report.people.map(x=>`<h3>${x.profile.title}</h3><p>${countText(x.courses.length,'course')} · ${countText(x.notes.length,'coaching note')} · ${countText(x.activity.length,'project')} · ${countText(x.period.length,'review')}</p>
  ${x.checks.map(k=>`<p><b>${displayDay(k.day)} · Workplace use or decision</b><br>${k.source}<br>${k.note} <small>${k.by} · Simulated</small></p>`).join('')||'<p>No independent workplace check in this period.</p>'}
  <details><summary>Activity and review dates</summary>${x.courses.map(c=>`<p>${displayDay(c.day)} · Course · ${esc(c.title)}</p>`).join('')}${x.notes.map(k=>`<p>${displayDay(k.day)} · Coaching · ${esc(k.note)}</p>`).join('')}${x.log.map(p=>`<p>${displayDay(p.day)} · ${displayStatus(p)} · ${esc(p.title)} · ${value(reviewed(p)?projectMean(p):null)}</p>`).join('')}</details>`).join('');
- modal('Evidence in this period',`<p>${timeLabel()} · All reviewer identities are simulated. Dated workplace checks show use or a decision, not business impact. A missing check leaves use unknown.</p>${content}`,button('Download CSV','csv','outline')+button('Close','close','primary'))
+ modal('Evidence in this period',`<p>${timeLabel()} · All reviewer identities are simulated. Dated workplace checks show use or a decision, not business impact. A missing check leaves use unknown.</p>${content}`,csvLink('outline')+button('Close','close','primary'))
 }
 function callToAction(data=report,example=false){
  const step=nextStep(data);
@@ -150,7 +150,7 @@ function quickLog(mode,resume=''){
   logKey=base+':'+i
  }
  const data=resume?{...state.drafts[logKey]}:{day:dateKey(),...(mode==='demo'?workExamples.find(s=>!isDuplicate(projects,s.raw)):{})};
- if(mode==='quick'&&(data.demo||originalExample(data)))logMode='demo';
+ if(mode==='quick')logMode=data.demo||originalExample(data)?'demo':data.demo===false?'own':'quick';
  if(linkedCourse)data.courseId=linkedCourse;
  modal('Log work evidence',`<p>${course.title} · ${resume?'Draft restored.':mode==='demo'?'Synthetic example.':'Your own entry.'} Use anonymised work only.</p>
  ${field('quickTitle','Project title',data.title||'')}
@@ -164,7 +164,7 @@ function quickLog(mode,resume=''){
  ${field('quickCoach','Coaching note (no points)',data.coaching||'',2,1000)}
  <div id="suggestions"></div>${button('View AI rubric','rubric','linkBtn')}
  </details>
- <p class="note">${logMode==='demo'?'Practice only. You can try a review without changing scores, comparisons or exports.':'Save locally, then submit for a simulated review. Only reviewed work affects scores.'}</p>
+ <p class="note">${logMode==='quick'?'Earlier draft. Confirm its source after saving to include it in reports.':logMode==='demo'?'Practice only. You can try a review without changing scores, comparisons or exports.':'Save locally, then submit for a simulated review. Only reviewed work affects scores.'}</p>
  ${button('Use full assessment or upload a file','advanced','linkBtn')}`,button('Discard draft','discardQuick','linkBtn')+button('Save self-assessment','quickSave','primary'));
  const update=()=>{
   const raw=val('quickRaw'),quote=val('quickQuote'),rows=quickRatings(raw,quote);
@@ -179,7 +179,7 @@ function quickLog(mode,resume=''){
  editor.oninput=()=>{update();state.drafts[logKey]=quickData();save()}
 }
 function quickData(){
- return {demo:logMode==='demo',title:val('quickTitle'),raw:val('quickRaw'),quote:val('quickQuote'),day:val('quickDate'),courseId:val('quickCourse'),coaching:val('quickCoach')}
+ return {...(logMode==='quick'?{legacyOrigin:true}:{demo:logMode==='demo'}),title:val('quickTitle'),raw:val('quickRaw'),quote:val('quickQuote'),day:val('quickDate'),courseId:val('quickCourse'),coaching:val('quickCoach')}
 }
 function quickSave(){
  const data=quickData(),{raw,title,day,quote,courseId}=data;
@@ -192,6 +192,7 @@ function quickSave(){
   $('quickDate').closest('details').open=true;return error('Choose a valid date on or after the linked course.','quickDate')
  }
  const p={...data,coachingDay:day,id:uid(),day,date:displayDay(day),logged:new Date().toISOString(),status:'Self-assessed',method:'Local rules',matches,initial:structuredClone(matches),applied:null,history:[]};
+ prepareOrigin(p);
  projects.push(p);projects.sort(chron);delete state.drafts[logKey];save();render();
  showProject(p.id,false,true)
 }

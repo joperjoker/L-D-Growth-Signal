@@ -40,10 +40,35 @@ function field(id,label,v='',rows=0,limit=140){
 const check=(id,label,on)=>`<label class="check"><input type="checkbox" id="${id}" ${on?'checked':''}>${label}</label>`;
 const steps=(second,b)=>`<ol class="steps"><li ${!second?'aria-current="step"':''}>1 &nbsp; Add ${b?'course details':'work'}</li><li ${second?'aria-current="step"':''}>2 &nbsp; Review ${b?'objectives':'evidence'}</li></ol>`;
 const rawPreview=(raw,files='')=>`<details><summary>View source text</summary><small>${esc(files)}</small><p class="raw">${esc(raw)}</p></details>`;
+// Scope the list to the active learner, or the academy in System.
+function originEntries(){
+ return (systemMode?state.profiles:[course]).flatMap(c=>c.projects.filter(p=>p.legacyOrigin).map(p=>({c,p})))
+}
+function checkOrigins(){
+ const entries=originEntries();
+ modal('Check older work',`<p>These projects were saved before the site recorded their source. Choose practice for any edited example. If unsure, keep the project separate.</p>
+ <p class="note">Only reviewed personal work can affect scores. Your choices apply to all versions and dates. You can change them in Browser storage.</p>
+ ${entries.map(({c,p},i)=>`<section class="match"><small>${esc(c.title)} · ${displayDay(p.day)} · ${displayStatus(p)}</small>
+ <label class="field">${esc(p.title)}<select id="origin${i}">
+ ${[['unknown','Unsure · Keep separate'],['practice','Practice example'],['personal','My own work']].map(([key,label])=>`<option value="${key}" ${key===(needsOrigin(p)?'unknown':p.demo?'practice':'personal')?'selected':''}>${label}</option>`).join('')}
+ </select></label>${rawPreview(p.raw,p.files)}
+ ${(p.history||[]).map((v,j)=>`<details><summary>Previous version ${j+1} · ${displayDay(v.day)}</summary><p class="raw">${esc(v.raw)}</p></details>`).join('')}</section>`).join('')}`,
+ button('Cancel','close')+button('Save choices','saveOrigins','primary'))
+}
+function saveOrigins(){
+ const entries=originEntries();
+ entries.forEach(({p},i)=>{
+  const choice=val('origin'+i);
+  p.demo=choice==='practice'?true:choice==='personal'?false:null
+ });
+ save();editor.close();render();$('main').focus({preventScroll:true});
+ if(storageOK)toast('Choices saved. Review status and assessment dates are unchanged.')
+}
 function settings(){
  modal('Display and storage',`${check('large','Larger text',state.large)}${check('contrast','High contrast',state.contrast)}${check('ai','Use the browser’s on-device AI when ready',state.ai)}
  <p class="note" id="aiStatus">Checking availability…</p>
  <h3>Saved in this browser</h3><p>Courses, extracted text, drafts, scores and feedback stay in this browser profile. They do not sync between devices. Use synthetic or anonymised material. Clearing site data removes local entries.</p>
+ ${originEntries().length?button('Check older work','origins','linkBtn'):''}
  <p>Switching views simulates a supervisor. It does not verify anyone’s identity.</p>`,button('Clear local entries','reset','linkBtn')+button('Save settings','savePrefs','primary'));
  readyAI().then(ok=>{if($('aiStatus'))$('aiStatus').textContent=ok?'On-device AI is ready for English text up to 14,000 characters. Longer documents use local rules.':'No on-device model is ready here. Local rules will match wording and suggest provisional scores.'})
 }
@@ -66,6 +91,7 @@ function startFlow(b,original,edit=false,linked,explicitKey){
 
  Object.assign(flow,state.drafts[key]);if(linked)flow.courseId=linked;
  if(!b&&(original?.demo||flow.sourceKey?.startsWith('demo:')||key.startsWith(course.id+':entry:demo:')))flow.demo=true;
+ if(!b&&!original&&state.drafts[key]&&flow.demo==null&&!flow.personal&&!key.startsWith(course.id+':entry:own:'))flow.legacyOrigin=true;
  if(flow.second&&flow.result)confirmFlow();else inputFlow()
 }
 function draft(){state.drafts[flow.key]=structuredClone(flow);save()}
@@ -110,7 +136,7 @@ function inputFlow(){
  ${original?`<p class="insight">Reviewer feedback · ${esc(original.feedback)}</p>`:''}
  ${field('name',b?'Course title (optional)':'Project title (optional)',flow.title)}
  <label class="upload">${icon('folder',24)}<span><b>Choose files or drop them here</b><small>PDF, DOCX, PPTX, TXT, MD or CSV · 8 MB per file</small></span><input type="file" multiple accept=".txt,.pdf,.md,.csv,.docx,.pptx" id="files"></label><p class="note" id="fileMsg" role="status">${esc(flow.files)}</p>
- <div class="row inline"><b>${b?'Course text':'Work sample'}</b>${flow.personal||(original&&!original.demo)?'':button('Use example','example','linkBtn')}</div>
+ <div class="row inline"><b>${b?'Course text':'Work sample'}</b>${flow.personal||(original&&(!original.demo||original.legacyOrigin))?'':button('Use example','example','linkBtn')}</div>
  <textarea id="raw" rows="5" maxlength="60000" aria-label="${b?'Course text':'Work sample'}" placeholder="${b?'Paste your objectives, outline and materials…':'Paste your project or an extract here…'}">${esc(flow.raw)}</textarea>
  ${b?'':`<div class="row practiceFields">${check('applied','I used this at work (self-report)',flow.applied)}<label>Practice quality <select id="quality"><option value="">Unrated</option>${[1,2,3,4,5].map(n=>`<option value="${n}" ${flow.quality==n?'selected':''}>${n} / 5</option>`).join('')}</select></label></div>`}
  <p class="note" id="analysisStatus" role="status">Checking analysis mode…</p><p class="note">Use anonymised examples. Drafts and extracted text stay in this browser.</p>`,
@@ -189,7 +215,10 @@ function complete(submit=false){
    if(m.score!==flow.initial[i].score||m.quote!==flow.initial[i].quote)
     m.reason=m.score?'Learner rating · '+rubric[i][m.score-1]:'No rating recorded.'
   });
-  const p={id:previous?.id||uid(),demo:!!(previous?.demo||flow.demo),coaching:previous?.coaching||flow.coaching||'',coachingDay:previous?.coachingDay||flow.day,title,raw:clean(flow.raw),files:flow.files,applied:flow.applied,quality:Number(flow.quality)||null,courseId:flow.courseId,day:flow.day,date:displayDay(flow.day),logged:new Date().toISOString(),method:flow.method+(flow.result.some((m,i)=>m.score!==flow.initial[i].score||m.quote!==flow.initial[i].quote)?' · Learner adjusted':''),matches:flow.result,initial:flow.initial,status:submit?'In review':'Self-assessed',history:previous?[...(previous.history||[]),{...previous,history:undefined}]:[]};
+  const source=previous?.legacyOrigin?{legacyOrigin:true,demo:previous.demo}:
+   flow.legacyOrigin&&!flow.demo?{legacyOrigin:true}:{demo:!!(previous?.demo||flow.demo)};
+  const p={id:previous?.id||uid(),...source,coaching:previous?.coaching||flow.coaching||'',coachingDay:previous?.coachingDay||flow.day,title,raw:clean(flow.raw),files:flow.files,applied:flow.applied,quality:Number(flow.quality)||null,courseId:flow.courseId,day:flow.day,date:displayDay(flow.day),logged:new Date().toISOString(),method:flow.method+(flow.result.some((m,i)=>m.score!==flow.initial[i].score||m.quote!==flow.initial[i].quote)?' · Learner adjusted':''),matches:flow.result,initial:flow.initial,status:submit?'In review':'Self-assessed',history:previous?[...(previous.history||[]),{...previous,history:undefined}]:[]};
+  prepareOrigin(p);
   if(previous)projects[projects.indexOf(previous)]=p;else projects.push(p);
   projects.sort(chron)
  }
@@ -214,6 +243,7 @@ function reviewConditions(){
 }
 function showProject(key,review=false,justSaved=false){
  const c=state.profiles.find(x=>x.projects.some(p=>p.id===key)),p=evidenceVersion(c.projects.find(t=>t.id===key),c.id,key);
+ if(needsOrigin(p))return checkOrigins();
  const actions=review&&p.status==='In review'?button('Request revision','return:'+key)+button('Confirm evidence','confirm:'+key,'primary'):review||p.seed?'':p.status==='Revision requested'?button('Revise project','revise:'+key,'primary'):p.status==='Self-assessed'?button('Edit assessment','editScores:'+key)+button('Submit for review','send:'+key,'primary'):'';
  modal(p.title,`${justSaved?`<p class="insight" role="status">${storageOK?'Self-assessment saved.':'Session only. Browser storage unavailable.'} Reviewed scores are unchanged. Submit below when ready.${!p.demo&&(p.day<from||p.day>to)?' This entry is outside the selected dates. Choose All time to see it.':''}</p>`:''}<p>${esc(c.title)} · ${reviewed(p)?'Assessed':'Recorded'} ${displayDay(p.day)}<br>Logged ${sgTime(p.logged)}<br>${esc(c.courses.find(k=>k.id===p.courseId)?.title||'Independent project')}</p><div class="row"><b>${displayStatus(p)}</b><b>${reviewed(p)?'':'Provisional · '}${projectMean(p)==null?p.matches.filter(m=>m.score).length+' of 5 pillars':value(projectMean(p))+' / 5'}</b></div>
  <small>${esc(p.method)} · ${!p.seed&&p.applied?'Self-reported use':'No self-report'} · Practice quality ${p.quality||'—'}</small>
@@ -230,6 +260,7 @@ function showProject(key,review=false,justSaved=false){
 }
 function decision(action,key){
  const p=state.profiles.flatMap(c=>c.projects).find(p=>p.id===key);
+ if(needsOrigin(p))return checkOrigins();
  if(action==='send'){
   if(!p.matches.some(m=>m.score))return error('Use Edit assessment to add an exact supporting passage and score before submitting.');
   p.status='In review'
@@ -259,6 +290,8 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action]');if(!el)return;
  const [act,key]=el.dataset.action.split(':');
  switch(act){
+ case 'origins':checkOrigins();break;
+ case 'saveOrigins':saveOrigins();break;
  case 'newCourse':startFlow(true);break;
  case 'editCourse':startFlow(true,null,true);break;
  case 'case':caseStep(+key);break;
@@ -315,12 +348,12 @@ document.addEventListener('click',e=>{
  case 'record':{const [,owner,ms,root]=el.dataset.action.split(':');recordView(report.events.find(p=>p.owner===+owner&&Date.parse(p.logged)===+ms&&p.root===root));break}
  case 'profileRecord':{const [,owner,ms,root]=el.dataset.action.split(':');recordView(historyOf(state.profiles.find(c=>c.id===+owner)).find(p=>Date.parse(p.logged)===+ms&&p.root===root));break}
  case 'history':{const x=report.people.find(x=>x.profile.id===+key);recordView(x.latest[+el.dataset.action.split(':')[2]]);break}
- case 'prior':{const p=state.legacy[+key];startFlow(false);if($('raw')){$('raw').value=p.raw;$('name').value=p.title;readFirst();draft()}break}
+ case 'prior':{const p=state.legacy[+key];startFlow(false);if($('raw')){flow.legacyOrigin=true;$('raw').value=p.raw;$('name').value=p.title;readFirst();draft()}break}
  case 'rubric':showRubric();break;
  case 'skill':$('criterion').value=key;$('criterion').onchange();$('criterion').focus();break;
  case 'data':progressTable();break;
  case 'print':if($('sheet'))window.print();break;
- case 'csv':csv();break;
+ case 'copyCSV':copyCSV();break;
  case 'system':case 'reviews':go(act);break;
  case 'project':case 'review':showProject(key,act==='review');break;
  case 'confirm':case 'return':case 'send':decision(act,key);break;

@@ -265,3 +265,11 @@ summary{padding-block:9px}
  #editor:has(#walkthrough) .fields{gap:8px;padding-top:10px}
  #walkthrough .caseSteps{margin-top:6px}
 }
+
+.originNotice{margin:12px 0 18px;padding:10px 16px;gap:6px 16px;background:var(--pale);border-radius:10px;flex-wrap:wrap}
+.originNotice p{font-size:.94rem;flex:1 1 18rem}
+.csvActions{display:inline-flex;align-items:center;gap:6px 16px;flex-wrap:wrap;max-width:100%}
+.originNotice .linkBtn,.csvActions [data-action="copyCSV"],.csvActions a{min-height:44px}
+.csvActions [data-action="copyCSV"]{font-size:.9rem}
+#editor .modalActions a[download]{min-height:44px}
+#editor #csvText{max-width:100%;white-space:pre}
