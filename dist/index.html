@@ -9,8 +9,8 @@
 <link rel="preload" href="fonts/Fraunces_400Regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css?v=9">
 <link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="analytics.css">
-<script defer src="shared.js"></script><script defer src="engine.js"></script><script defer src="analytics.js?v=11"></script><script defer src="academy.js?v=9"></script><script defer src="workspace.js?v=11"></script><script defer src="change.js?v=9"></script><script defer src="story.js?v=11"></script><script defer src="guide.js?v=9"></script><script defer src="forms.js?v=11"></script>
-<link rel="stylesheet" href="story.css?v=11"><link rel="stylesheet" href="guide.css?v=9">
+<script defer src="shared.js"></script><script defer src="engine.js"></script><script defer src="analytics.js?v=11"></script><script defer src="academy.js?v=9"></script><script defer src="workspace.js?v=12rc1"></script><script defer src="change.js?v=9"></script><script defer src="story.js?v=12rc1"></script><script defer src="guide.js?v=12rc1"></script><script defer src="forms.js?v=11"></script>
+<link rel="stylesheet" href="story.css?v=12rc1"><link rel="stylesheet" href="guide.css?v=9">
 </head>
 <body class="workspace">
 <a class="skip" href="#main">Skip navigation</a>
@@ -24,7 +24,7 @@
 <div id="heading"></div>
 <div id="page"></div>
 </main>
-<footer class="wrap"><span>Growth Signal · Synthetic demo · Saved in this browser</span><div><a href="#framework/limits">Research and limits</a> &nbsp; <button data-dialog="sources">References</button> &nbsp; <button id="storage">Browser storage</button></div></footer>
+<footer class="wrap"><span>Growth Signal · Synthetic demo · Saved in this browser · <small id="release">GS-12-rc.1</small></span><div><a href="#framework/limits">Research and limits</a> &nbsp; <button data-dialog="sources">References</button> &nbsp; <button id="storage">Browser storage</button></div></footer>
 <div id="toast" role="status"></div>
 <dialog id="editor" aria-labelledby="modalHeading"></dialog>
 <dialog id="sources" aria-labelledby="sourceTitle"><form method="dialog"><button aria-label="Close"><i data-icon="close"></i></button></form><h2 id="sourceTitle">References</h2>
@@ -32,8 +32,8 @@
 <p><a href="https://www.cdc.gov/training-development/php/about/evaluate-training-measuring-effectiveness.html">CDC · Evaluating training</a> informs the use of later workplace evidence alongside course records.</p>
 <p><a href="https://www.ets.org/Media/Research/pdf/psychometric_considerations_white_paper.pdf">ETS · Performance assessment</a> discusses task comparability and scoring reliability. <a href="https://www.ets.org/pdfs/about/cr_best_practices.pdf">ETS scoring guidance</a> informs the recommendation to check agreement between reviewers.</p>
 <p><a href="https://www.amstat.org/Asa/Files/pdfs/p-valuestatement.pdf">American Statistical Association · Statistical significance</a> distinguishes statistical evidence from practical importance. The 0.6 threshold, timing and pillar rules are illustrative choices for this demo.</p>
-<h3><a href="https://doi.org/10.1787/e3adbf54-en" target="_blank" rel="noopener">OECD, Returns to Skills and Training (2026)</a></h3>
-<p>Chapter 2, Figures 2.1 and 2.8. Adjusted hourly wage associations and the comparison by certificate status for employees aged 25–65 in the 2022–23 Survey of Adult Skills. The survey is cross-sectional and cannot establish causation.</p>
+<h3><a href="https://www.oecd.org/en/publications/returns-to-skills-and-training_e3adbf54-en/full-report/component-4.html">What training pays off?</a> (OECD, <cite>Returns to Skills and Training</cite> 2026, Chapter 2)</h3>
+<p>Figures 2.1 and 2.8 cover adjusted hourly wage associations for non-formal job-related training and the comparison by certificate status. The OECD found no significant difference by certification. This cross-sectional evidence cannot establish that training raised wages or that certificates have no value.</p>
 <h3><a href="https://doi.org/10.1787/ec0624a6-en" target="_blank" rel="noopener">OECD, Trends in Adult Learning (2025)</a></h3>
 <p>Figure 2.11 compares participation at different literacy levels. The 38 percentage point gap is an OECD average, separate from this demo’s synthetic participation data.</p></dialog>
 <dialog id="rubric" aria-labelledby="rubricTitle"><form method="dialog"><button aria-label="Close"><i data-icon="close"></i></button></form><h2 id="rubricTitle">AI competency rubric</h2><p>The academy uses five equally weighted pillars. Level 4 is the demonstration target for each pillar. No evidence means unassessed.</p><div id="anchors"></div></dialog>
