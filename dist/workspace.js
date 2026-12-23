@@ -175,7 +175,7 @@ function coaching(){
 }
 function courseList(){
  const undated=course.courses.filter(c=>!c.archived&&!c.day);
- const training=report.people[0].courses.sort((a,b)=>(b.day||'').localeCompare(a.day||''));
+ const training=report.people[0].courses.slice().sort((a,b)=>(b.day||'').localeCompare(a.day||''));
  return `<article class="panel section courseList"><div class="row"><h3>Courses · ${training.length}</h3>${button('Add course','newCourse','tablebtn','plus')}</div>
  <details id="courseHistory"><summary>View course history</summary>
  ${training.length?'':'<p class="note">No courses in this period.</p>'}
@@ -233,6 +233,7 @@ function render(){
  $('tabs').innerHTML=[['learner','Growth'],['portfolio','Portfolio'],['system','System'],['framework','Framework']].map(([id,name])=>`<a href="#${id}" ${selected===id?'aria-current="page"':''}>${id==='framework'?icon('book',17):''}${name}</a>`).join('');
  chartWatch.disconnect();
  if(route==='framework')frameworkPage();else if(systemMode)manager();else if(route==='portfolio')portfolio();else learnerDashboard();
+ if(route==='system')bindReceipt();
  if($('criterion')){
   $('criterion').onchange=()=>{dimension=Number($('criterion').value);renderPlot()};
   chartWatch.observe($('progressChart'));renderPlot();

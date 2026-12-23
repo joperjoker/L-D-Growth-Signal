@@ -89,6 +89,63 @@ function receipts(){
  <details><summary>Activity and review dates</summary>${x.courses.map(c=>`<p>${displayDay(c.day)} · Course · ${esc(c.title)}</p>`).join('')}${x.notes.map(k=>`<p>${displayDay(k.day)} · Coaching · ${esc(k.note)}</p>`).join('')}${x.log.map(p=>`<p>${displayDay(p.day)} · ${displayStatus(p)} · ${esc(p.title)} · ${value(reviewed(p)?projectMean(p):null)}</p>`).join('')}</details>`).join('');
  modal('Evidence in this period',`<p>${timeLabel()} · All reviewer identities are simulated. Dated workplace checks show use or a decision, not business impact. A missing check leaves use unknown.</p>${content}`,csvLink('outline')+button('Close','close','primary'))
 }
+// Illustrative decisions live only in this disclosure. No profile, project or review is created.
+const intakeDraft={rows:[48,37,15],total:90};
+const intakeSheet={rows:[48,37,15],total:100};
+const intakeSources={
+ original:intakeSheet,
+ missing:null,
+ conflict:{...intakeSheet,otherTotal:98}
+};
+function receiptEvidence(sheet,stage=0){
+ const valid=Array.isArray(sheet?.rows)&&sheet.rows.length===3&&
+  intakeDraft.rows.every((n,i)=>n===sheet.rows[i])&&sheet.total===sheet.rows.reduce((a,b)=>a+b,0)&&
+  (sheet.otherTotal===undefined||sheet.otherTotal===sheet.total);
+ if(!valid)return `<p><b>Unable to verify</b> · ${sheet===intakeSources.conflict?'Two sheets marked final show 100 and 98. ':''}${sheet?'Ask the intake owner to reconcile the figures and confirm the approved sheet.':'Request the original 11 Dec sheet with all three channel counts and its total.'}</p>
+ <p>The draft and its summary both say 90. Neither can replace the source. Hold the brief and leave the next check pending.</p>`;
+ const [web,email,phone]=sheet.rows;
+ return `<p><b>11 Dec · Original intake sheet</b> · Web ${web} · Email ${email} · Phone ${phone}</p>
+ <div class="receiptCompare">
+  <div><b>AI draft</b><strong>${intakeDraft.total} requests</strong>5 places spare</div>
+  <div><b>Jamie’s correction</b><strong>${sheet.total} requests</strong>5 more places needed</div>
+ </div>
+ <p>The AI quoted each row correctly but miscalculated the total. A second summary repeated 90 from the same draft, adding no independent evidence.</p>
+ <p><b>Jamie’s check</b> “I checked the original sheet. ${sheet.rows.join(' + ')} = ${sheet.total}. The draft missed ${sheet.total-intakeDraft.total} requests. We have only 95 places.”</p>
+ ${stage===0?'<p><b>Awaiting supervisor review</b> · Hold the brief. The follow-up is pending.</p>':
+ `<p><b>Supervisor review · 11 Dec</b> Alex Lee recalculated 100 from the sheet. The planning lead approved five extra places to cover the shortfall.</p>
+ ${stage===1?'<p><b>Next check · Pending</b> Alex asked Jamie to check a fresh intake brief on 18 Dec using the same rubric and assistance.</p>':
+ '<p><b>Next check · Checked on 18 Dec</b> On a fresh brief under the same conditions, Jamie requested two extra places. Alex checked the new sheet and confirmed 51 + 32 + 14 = 97.</p>'}`}`
+}
+function decisionReceipt(){
+ return `<details class="decisionReceipt" id="decisionReceipt">
+ <summary>Decision receipt <span>Jamie’s intake brief · Simulated</span></summary>
+ <div class="receiptBody">
+ <p class="note">Simulated record and roles · No staff audit trail. This example stays outside scores and exports.</p>
+ <div class="receiptSetup">
+ <div><b>Output verification</b><small>${comparisonRubric} · Standard difficulty · AI-assisted draft, independent verification</small></div>
+ <label>Source evidence<select id="receiptSource"><option value="original">Original sheet</option><option value="missing">Missing sheet</option><option value="conflict">Conflicting sheets</option></select></label>
+ </div>
+ <div id="receiptEvidence" aria-live="polite" aria-atomic="true">${receiptEvidence(intakeSheet)}</div>
+ <p class="note">Reviewer · Alex Lee, team supervisor &nbsp; / &nbsp; Decision owner · Planning lead</p>
+ <button class="outline" id="receiptNext" type="button">Show supervisor review</button>
+ </div></details>`
+}
+function bindReceipt(){
+ const source=$('receiptSource'),next=$('receiptNext');
+ if(!source)return;
+ let stage=0;
+ function show(step){
+  stage=step;
+  $('receiptEvidence').innerHTML=receiptEvidence(intakeSources[source.value],stage);
+  next.hidden=source.value!=='original';
+  next.textContent=['Show supervisor review','Show the follow-up check','Replay the example'][stage]
+ }
+ source.onchange=()=>show(0);
+ next.onclick=()=>{
+  show((stage+1)%3);
+  next.scrollIntoView({block:'nearest'})
+ }
+}
 function callToAction(data=report,example=false){
  const step=nextStep(data);
  const links=(step.below||[]).map(x=>example?`<span>${x.profile.title} · ${value(x.scores[step.i])}</span>`:button(x.profile.title+' · '+value(x.scores[step.i]),'history:'+x.profile.id+':'+step.i,'linkBtn')).join('');
@@ -96,7 +153,8 @@ function callToAction(data=report,example=false){
  <div class="pair"><div><h3>Evidence</h3><p>${step.why}</p>
  ${links?`<div class="peopleLinks">${links}</div>`:''}</div>
  <div class="followup"><h3>Next check · Team supervisor</h3><p>${step.check}</p>
- <p class="note"><b>If work is missing,</b> agree a practice task and a review date. <b>Below level 4?</b> Model the missed step, then review a fresh attempt.</p></div></div></article>`
+ <p class="note"><b>If work is missing,</b> agree a practice task and a review date. <b>Below level 4?</b> Model the missed step, then review a fresh attempt.</p></div></div>
+ ${example?'':decisionReceipt()}</article>`
 }
 function printSheet(x,pair,period=timeLabel(),id='sheet'){
  if(pair.length!==2||pair[0].owner!==x.profile.id||!sameTask(...pair))return '';

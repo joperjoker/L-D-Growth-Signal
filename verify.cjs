@@ -357,6 +357,8 @@ console.log('Passed activity labels, plurals, blank periods and separation from 
 eval(['engine','analytics','academy','story','guide'].map(name=>fs.readFileSync('dist/'+name+'.js','utf8')).join('\n')+`
 const value=(n,d=1)=>n.toFixed(d),signed=(n,d=1)=>(n>0?'+':'')+value(n,d);
 const html=guideContent();
+assert(html.includes('https://www.oecd.org/en/publications/returns-to-skills-and-training_e3adbf54-en/full-report/component-4.html'));
+for(const phrase of ['What training pays off?','non-formal job-related training','no statistically significant difference','cross-sectional associations'])assert(html.includes(phrase));
 assert(guideRoute('#framework')&&guideRoute('#framework/scoring')&&!guideRoute('#system'));
 for(const [topic] of guideTopics)assert.equal(html.split('id="topic-'+topic+'"').length,2);
 for(const criterion of criteria)assert(html.includes(criterion));
@@ -514,4 +516,92 @@ console.log('Framework topics, rubric, reporting windows and source context veri
  assert.equal(selected,true);
  assert.equal(nodes.csvText.value,run('toCSV(report)'));
  console.log('Older work remains separate until classified. Choices survive reload without changing reviews or evidence.');
+
+ // Run the System disclosure against both reporting windows. Only DOM nodes
+ // may change, even when the example displays a supervisor's completed check.
+ context.navigator={clipboard:{writeText:text=>{context.copied=text}}};
+ Object.assign(nodes,{receiptSource:{value:'original'},receiptNext:element(),receiptEvidence:element()});
+ const view=hash=>{location.hash=hash;run('render()')};
+ const readExports=()=>{
+  const expected=run('toCSV(report)');
+  run('csvLink("tablebtn");copyCSV()');
+  assert.equal(context.copied,expected);
+  downloads.get('blob:report').text().then(text=>assert.equal(text,expected));
+  return expected
+ };
+ const snapshotReceipt=()=>run(`JSON.stringify([state,range,from,to,dimension,report.score,report.improvement,
+  ...report.people.map(x=>[x.score,x.growth,x.pair.map(p=>p.root),practical(x),toCSV(summary([x.profile],from,to))])])`);
+ for(const [window,n,j] of [['all',27,7],['14',6,2]]){
+  run("state=fresh();range='"+window+"'");
+  view('#system');
+  const original=snapshotReceipt(),exported=readExports();
+  assert.match(nodes.page.innerHTML,/Decision receipt/);
+  assert.match(nodes.page.innerHTML,/AI pillars v1/);
+  assert.match(nodes.page.innerHTML,/no independent evidence/);
+  assert.match(nodes.page.innerHTML,/48 \+ 37 \+ 15 = 100/);
+  assert.doesNotMatch(nodes.page.innerHTML,/Next check · Checked/);
+  assert.equal(run('report.events.length'),n);
+  assert.equal(run('report.people[0].events.length'),j);
+  assert.equal(run('exportRows(report).filter(row=>row[2]==="Review"&&row[3]==="Learner 07").length'),j);
+  const checkIsolation=()=>{
+   assert.equal(snapshotReceipt(),original);
+   assert.equal(readExports(),exported)
+  };
+  const {receiptNext:next,receiptSource:source,receiptEvidence:body}=nodes;
+  next.onclick();
+  assert.match(body.innerHTML,/Next check · Pending/);
+  assert.doesNotMatch(body.innerHTML,/51 \+ 32|Checked on 18/);
+  checkIsolation();
+  next.onclick();
+  assert.match(body.innerHTML,/Checked on 18 Dec/);
+  assert.match(body.innerHTML,/51 \+ 32 \+ 14 = 97/);
+  checkIsolation();
+  for(const mode of ['missing','conflict']){
+   source.value=mode;source.onchange();
+   assert.match(body.innerHTML,/Unable to verify/);
+   assert.match(body.innerHTML,mode==='missing'?/Request the original/:/reconcile/);
+   assert.doesNotMatch(body.innerHTML,/approved five|Checked on|Jamie’s correction/);
+   assert(next.hidden);
+   checkIsolation()
+  }
+  source.value='original';source.onchange();
+  assert(!next.hidden);
+  assert.match(body.innerHTML,/Awaiting supervisor review/);
+  assert.match(run('receiptEvidence({rows:[48,38,14],total:100},2)'),/Unable to verify/);
+  for(const page of ['#learner','#portfolio']){
+   view(page);
+   assert.doesNotMatch(nodes.page.innerHTML,/Decision receipt/);
+   assert(nodes.page.innerHTML.includes('Reviewed assessments<strong>'+j+'</strong>'));
+   assert.equal(readExports(),run('toCSV(summary([state.profiles[0]],from,to))'));
+   assert.equal(run('report.events.length'),j);
+   if(page==='#learner')context.growthExport=readExports();
+   else assert.equal(readExports(),context.growthExport)
+  }
+  view('#system');checkIsolation()
+ }
+ // Pending and AI suggestions are activities only. Unknown or practice
+ // origins are excluded altogether. A comparable human review still counts.
+ run("state=JSON.parse(initialState);range='all'");
+ view('#learner');
+ const reviewedFixture={...trial,demo:false,history:[],title:'Human-reviewed fixture'};
+ assert.equal(reviewedFixture.method,'System review · Local simulation');
+ context.fixture=reviewedFixture;
+ const cleanExport=readExports();
+ const personalBaseline=run("JSON.stringify([report.score,report.improvement,report.people[0].pair,practical(report.people[0])])");
+ for(const change of [{demo:true},{legacyOrigin:true,demo:null},{status:'In review'},{status:'Self-assessed',method:'On-device AI',reviewedAt:null}]){
+  context.change=change;
+  run("state=JSON.parse(initialState);render();projects.push({...fixture,...change});render()");
+  assert.equal(run("JSON.stringify([report.score,report.improvement,report.people[0].pair,practical(report.people[0])])"),personalBaseline);
+  const csv=readExports();
+  if(!change.status)assert.equal(csv,cleanExport);
+  else{
+   assert(csv.includes('"Work logged","Learner 12","trial-id"'));
+   assert(!csv.includes('"Review","Learner 12","trial-id"'))
+  }
+ }
+ run("state=JSON.parse(initialState);render();projects.push(fixture);render()");
+ assert.equal(run('report.score'),5);
+ assert.equal(run('report.people[0].pair.at(-1).root'),'trial-id');
+ assert(readExports().includes('"Review","Learner 12","trial-id"'));
+ console.log('Receipt stages, source failures, human review control and both CSV paths reconcile across all views and windows.');
 }

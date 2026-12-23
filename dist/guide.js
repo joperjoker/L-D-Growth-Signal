@@ -147,9 +147,9 @@ function guideContent(){
  guideSection('limits','Research and limits',`
  <p>This is a synthetic demonstration of five people. Real programmes need cohort comparisons, consistent scoring and follow-up on outcomes. Consider other explanations such as workload, support and task mix.</p>
  <h3>Training, certification and pay</h3>
- <p>The OECD’s 2022–23 Survey of Adult Skills found that employees who took job-related training in the previous 12 months earned 17.5% more per hour in Singapore and 4.9% more on average across OECD countries, after adjustment for measured worker, job and firm characteristics. There was no statistically significant wage difference between training that issued a certificate and training that did not.</p>
- <p>These are cross-sectional associations. They cannot establish causation or predict a learner’s pay.</p>
- <a href="https://doi.org/10.1787/e3adbf54-en">OECD · Returns to Skills and Training (2026)</a>
+ <p>In the 2022–23 Survey of Adult Skills, employees who took non-formal job-related training in the previous 12 months earned 17.5% more per hour in Singapore and 4.9% more on average across OECD countries than those who did not, after adjustment for measured worker, job and firm characteristics.</p>
+ <p>The OECD found no statistically significant difference in the wage association by certificate status. These cross-sectional associations cannot show that training caused a pay rise, predict anyone’s pay or establish that certificates have no value.</p>
+ <p><a href="https://www.oecd.org/en/publications/returns-to-skills-and-training_e3adbf54-en/full-report/component-4.html">What training pays off?</a> (OECD, <cite>Returns to Skills and Training</cite> 2026, Chapter 2)</p>
  <h3>Who had the chance to learn?</h3>
  <p>Adult learning participation was 23% at the lowest literacy level and 61% at the highest, a 38 percentage point gap. An academy that looks only at participants misses those who had no opportunity to join.</p>
  <a href="https://doi.org/10.1787/ec0624a6-en">OECD · Trends in Adult Learning (2025)</a>
