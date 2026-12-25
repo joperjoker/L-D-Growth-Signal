@@ -15,6 +15,8 @@ python3 -m http.server 8080 --directory dist
 
 Open [the workspace](http://localhost:8080) in a modern browser. The site runs without a build, login or API key. The public GitHub source and the ChatGPT Site are updated separately.
 
+`node verify.cjs` includes a synthetic acceptance case for text extraction, an exact source citation through submission and review, an unassessed objective with no matching evidence, and revision history after reload. It uses the existing app handlers and the deterministic local rules with simulated browser storage. It does not test the hosted Site or on-device AI. Record the full Git SHA when saving the result. Release still requires green tests for the exact head, a verifier other than the builder, and a post-publish check of the live Site.
+
 ## Try the workflow
 
 1. In **Growth**, choose **See Jamie's example**. The read-only tour leaves the learner, dates, trend and drafts in place. Toggle **Learning design** for Dylan Wiliam’s Assessment for Learning strategies. Follow the pilot assignment from the first brief to a supervisor’s question, the reconciliation sheet, the corrected calculation and the later planning decision. Assignments, relationships and courses (ARC) use 70-20-10 as a design heuristic only.

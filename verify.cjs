@@ -604,4 +604,6 @@ console.log('Framework topics, rubric, reporting windows and source context veri
  assert.equal(run('report.people[0].pair.at(-1).root'),'trial-id');
  assert(readExports().includes('"Review","Learner 12","trial-id"'));
  console.log('Receipt stages, source failures, human review control and both CSV paths reconcile across all views and windows.');
+ require('./tests/synthetic-acceptance.cjs')({run,nodes,context,element,snapshot:()=>persisted,setPage:view})
+  .catch(error=>{console.error(error);process.exitCode=1});
 }
