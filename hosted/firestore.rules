@@ -1,0 +1,63 @@
+rules_version = '2';
+// Emulator candidate only. No change to the remote project's deny-all policy.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function anonymous() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+    function exact(data, fields) {
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+    }
+    function opaque(value) {
+      return value is string && value.matches('^[a-zA-Z0-9_-]{3,64}$');
+    }
+    // The public projection contains only routing information. The operator
+    // owns both the private UID binding and the independent slot assignment.
+    function granted(uid, route) {
+      let link = get(/databases/$(database)/documents/bindings/$(uid)).data;
+      let pair = get(/databases/$(database)/documents/zones/$(route.partition)/slots/$(route.slot)).data;
+      return exact(route, ['role','partition','slot'])
+        && opaque(route.partition) && opaque(route.slot)
+        && route.role in ['learner','reviewer']
+        && link.active == true && link.role == route.role
+        && link.partition == route.partition && link.slot == route.slot
+        && opaque(pair.learner) && opaque(pair.reviewer)
+        && pair.learner != pair.reviewer
+        && link.actor != uid && link.actor == pair[route.role];
+    }
+    function assigned(zone, slot, role) {
+      let route = get(/databases/$(database)/documents/access/$(request.auth.uid)).data;
+      return route.partition == zone && route.slot == slot && route.role == role
+        && granted(request.auth.uid, route);
+    }
+    function draft(data) {
+      return exact(data, ['category','day','rubric','state'])
+        && data.category in ['source-check','draft-check']
+        && data.day in ['2026-12-18','2026-12-19']
+        && data.rubric == 'v1' && data.state == 'draft';
+    }
+    function submit(before, after) {
+      return draft(before) && after.state == 'pending'
+        && after.diff(before).affectedKeys().hasOnly(['state']);
+    }
+    function confirm(before, after) {
+      return before.state == 'pending' && after.state == 'reviewed'
+        && exact(after, ['category','day','rubric','state','decision','level'])
+        && after.diff(before).affectedKeys().hasOnly(['state','decision','level'])
+        && after.decision == 'confirmed' && after.level is int
+        && after.level >= 1 && after.level <= 5;
+    }
+    match /access/{uid} {
+      allow get: if anonymous() && request.auth.uid == uid && granted(uid, resource.data);
+    }
+    match /zones/{zone}/records/{slot} {
+      allow get: if anonymous() && (assigned(zone, slot, 'learner') ||
+        (assigned(zone, slot, 'reviewer') && resource.data.state in ['pending','reviewed']));
+      allow create: if anonymous() && assigned(zone, slot, 'learner') && draft(request.resource.data);
+      allow update: if anonymous() && (
+        (assigned(zone, slot, 'learner') && submit(resource.data, request.resource.data)) ||
+        (assigned(zone, slot, 'reviewer') && confirm(resource.data, request.resource.data)));
+    }
+    match /{any=**} { allow read, write: if false; }
+  }
+}
