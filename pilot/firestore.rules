@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only the emulator fixture loader writes bindings and assignments.
+    function assigned(zone, slot, role) {
+      let person = get(/databases/$(database)/documents/bindings/$(request.auth.uid)).data;
+      let pair = get(/databases/$(database)/documents/zones/$(zone)/slots/$(slot)).data;
+      return person.active == true && person.partition == zone && person.role == role
+        && person.actor == pair[role] && pair.learner != pair.reviewer;
+    }
+    function exact(data, fields) {
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+    }
+    function draft(data) {
+      return exact(data, ['category','day','rubric','state'])
+        && data.category in ['source-check','draft-check']
+        && data.day in ['2026-12-18','2026-12-19']
+        && data.rubric == 'v1' && data.state == 'draft';
+    }
+    function submit(before, after) {
+      return before.state == 'draft' && after.state == 'pending'
+        && after.diff(before).affectedKeys().hasOnly(['state']);
+    }
+    function confirm(before, after) {
+      return before.state == 'pending' && after.state == 'reviewed'
+        && exact(after, ['category','day','rubric','state','decision','level'])
+        && after.diff(before).affectedKeys().hasOnly(['state','decision','level'])
+        && after.decision == 'confirmed' && after.level is int
+        && after.level >= 1 && after.level <= 5;
+    }
+    match /zones/{zone}/records/{slot} {
+      allow get: if request.auth != null && (assigned(zone, slot, 'learner') ||
+        (assigned(zone, slot, 'reviewer') && resource.data.state in ['pending','reviewed']));
+      allow create: if request.auth != null && assigned(zone, slot, 'learner')
+        && draft(request.resource.data);
+      allow update: if request.auth != null && (
+        (assigned(zone, slot, 'learner') && submit(resource.data, request.resource.data)) ||
+        (assigned(zone, slot, 'reviewer') && confirm(resource.data, request.resource.data)));
+    }
+    match /{any=**} { allow read, write: if false; }
+  }
+}
