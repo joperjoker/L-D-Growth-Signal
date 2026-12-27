@@ -1,0 +1,91 @@
+    // Emulator-only supplement. A fake scoped claim is never sufficient on its own.
+    function op() {
+      return request.auth != null && !anonymous() && request.auth.token.get('gs', null) is map
+        && opaque(plan().l) && opaque(plan().r) && plan().l != plan().r
+        && opaque(plan().z) && opaque(plan().s);
+    }
+    function plan() { return request.auth.token.gs; }
+    function authorisedOperator(p) {
+      let permit = get(/databases/$(database)/documents/operatorPermits/$(request.auth.uid)).data;
+      return permit == {'active':true, 'scope':p}
+        && opaque(p.l) && opaque(p.r) && opaque(p.a) && opaque(p.b)
+        && opaque(p.z) && opaque(p.s)
+        && [p.l,p.r,p.a,p.b,request.auth.uid].toSet().size() == 5;
+    }
+    function ownUid(u) { return u == plan().l || u == plan().r; }
+    function atSlot(z,s) { return plan().z == z && plan().s == s; }
+    function ticketPath(u) { return /databases/$(database)/documents/sessionTickets/$(u); }
+    function bindingPath(u) { return /databases/$(database)/documents/bindings/$(u); }
+    function accessPath(u) { return /databases/$(database)/documents/access/$(u); }
+    function slotPath(p) { return /databases/$(database)/documents/zones/$(p.z)/slots/$(p.s); }
+    function sealPath() { return /databases/$(database)/documents/operatorIssues/$(request.auth.uid); }
+    function fresh(path) { return !exists(path) && existsAfter(path); }
+    function pending(seal,challenge) {
+      return {'state':'pending','issuedAt':seal.issuedAt,'expiresAt':seal.expiresAt,'challenge':challenge};
+    }
+    // One immutable issue seal per disposable operator authority. Neither a
+    // discard nor consumption can restore the ability to create these tickets.
+    function issue(p,seal) {
+      return authorisedOperator(p)
+        && exact(seal,['issuedAt','expiresAt','left','right','scope']) && seal.scope == p
+        && seal.issuedAt is timestamp && seal.expiresAt is timestamp && seal.issuedAt == request.time && request.time < seal.expiresAt
+        && seal.expiresAt <= request.time + duration.value(5,'m')
+        && seal.left.matches('^[0-9a-f]{64}$') && seal.right.matches('^[0-9a-f]{64}$')
+        && seal.left != seal.right
+        && !exists(slotPath(p)) && !exists(bindingPath(p.l)) && !exists(bindingPath(p.r))
+        && !exists(accessPath(p.l)) && !exists(accessPath(p.r))
+        && fresh(ticketPath(p.l)) && fresh(ticketPath(p.r));
+    }
+    function issueTicket(p,u) {
+      let seal = getAfter(sealPath()).data;
+      return !exists(sealPath()) &&
+        request.resource.data == pending(seal, u == p.l ? seal.left : seal.right);
+    }
+    function consumed(u,seal,challenge) {
+      let t = get(ticketPath(u)).data;
+      return exact(t,['state','issuedAt','expiresAt','proof'])
+        && t.state == 'confirmed' && t.issuedAt == seal.issuedAt
+        && t.expiresAt == seal.expiresAt && t.proof.matches('^[0-9a-f]{64}$')
+        && hashing.sha256(t.proof).toHexString().lower() == challenge
+        && !existsAfter(ticketPath(u));
+    }
+    function gate(p) {
+      let seal = get(sealPath()).data;
+      return authorisedOperator(p) && request.resource.data == {'learner':p.a,'reviewer':p.b}
+        && seal.scope == p && seal.issuedAt <= request.time && request.time < seal.expiresAt
+        && seal.expiresAt <= seal.issuedAt + duration.value(5,'m')
+        && !exists(/databases/$(database)/documents/zones/$(p.z)/records/$(p.s))
+        && consumed(p.l,seal,seal.left) && consumed(p.r,seal,seal.right)
+        && fresh(bindingPath(p.l));
+    }
+    function projection(p,u) {
+      return {'partition':p.z,'slot':p.s,'role':u == p.l ? 'learner' : 'reviewer'};
+    }
+    function binding(p,u) {
+      return {'partition':p.z,'slot':p.s,'role':u == p.l ? 'learner' : 'reviewer',
+              'actor':u == p.l ? p.a : p.b,'active':true};
+    }
+    match /operatorIssues/{id} {
+      allow get: if op() && id == request.auth.uid && authorisedOperator(plan());
+      allow create: if op() && id == request.auth.uid && issue(plan(),request.resource.data);
+    }
+    match /sessionTickets/{u} {
+      allow get, delete: if op() && ownUid(u) && authorisedOperator(plan());
+      allow create: if op() && ownUid(u) && issueTicket(plan(),u);
+    }
+    // Every grant create forces its successor absent before and present after.
+    // Slot -> L binding -> L access -> R binding -> R access -> slot.
+    match /zones/{z}/slots/{s} {
+      allow get: if op() && atSlot(z,s) && authorisedOperator(plan());
+      allow create: if op() && atSlot(z,s) && gate(plan());
+    }
+    match /bindings/{u} {
+      allow get: if op() && ownUid(u) && authorisedOperator(plan());
+      allow create: if op() && ownUid(u) && request.resource.data == binding(plan(),u)
+        && fresh(accessPath(u));
+    }
+    match /access/{u} {
+      allow get: if op() && ownUid(u) && authorisedOperator(plan());
+      allow create: if op() && ownUid(u) && request.resource.data == projection(plan(),u)
+        && (u == plan().l ? fresh(bindingPath(plan().r)) : fresh(slotPath(plan())));
+    }
