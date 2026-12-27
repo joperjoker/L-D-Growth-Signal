@@ -1,6 +1,6 @@
-import { initializeApp, deleteApp } from 'firebase/app';
+import { initializeApp, deleteApp, setLogLevel } from 'firebase/app';
 import { initializeAuth, inMemoryPersistence, signInAnonymously, signOut } from 'firebase/auth';
-import { getFirestore, getDoc, doc, setDoc, updateDoc } from 'firebase/firestore/lite';
+import { getFirestore, getDoc, doc, setDoc, updateDoc, deleteField } from 'firebase/firestore/lite';
 
 export const tasks = new Map([['source-check','Source reconciliation'], ['draft-check','Draft verification']]);
 export const dates = new Map([['2026-12-18','18 Dec 2026'], ['2026-12-19','19 Dec 2026']]);
@@ -22,6 +22,8 @@ function validRecord(data, role) {
 // The optional setup hook is supplied only by the separately bundled test entry.
 // No identity, grant, route or document data is stored in browser persistence.
 export function createAdapter(config, setup) {
+  // Never forward SDK request details to console or analytics.
+  setLogLevel('silent');
   let active;
   function requireSession(s) {
     requireValid(s && s === active && s.auth.currentUser?.isAnonymous &&
@@ -49,6 +51,26 @@ export function createAdapter(config, setup) {
       throw error;
     }
   }
+  function sessionUid() {
+    requireSession(active);
+    return active.uid;
+  }
+  async function confirmSession(code, signal) {
+    const s = active;
+    requireSession(s);
+    requireValid(/^[0-9a-f]{32}$/.test(code));
+    const digest = crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
+    code = '';
+    const proof = Array.from(new Uint8Array(await digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    requireSession(s);
+    requireValid(!signal.aborted);
+    // Blind update only. Never accept a path or UID from the form.
+    await updateDoc(doc(s.db, 'sessionTickets', s.uid), {
+      state:'confirmed', challenge:deleteField(), proof
+    });
+    requireSession(s);
+    requireValid(!signal.aborted);
+  }
   async function authorised(operation, role) {
     const s = active;
     requireSession(s);
@@ -69,7 +91,7 @@ export function createAdapter(config, setup) {
     return result;
   }
   return {
-    start, close,
+    start, close, sessionUid, confirmSession,
     read: () => authorised(async (ref, role) => {
       const data = (await getDoc(ref)).data() ?? null;
       requireValid(validRecord(data, role));

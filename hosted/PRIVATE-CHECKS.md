@@ -27,11 +27,11 @@ device or Site invitation. No such mechanism is included.
       region asia-southeast1, registered web app settings and permitted anonymous
       sign-in. Current expected policy is deny-all. Leave it intact unless a
       separate authorisation explicitly approves a reviewed change.
-- [ ] Agree a private operator procedure to establish which current anonymous
-      session belongs to each intended test participant. Do not auto-assign by
-      sign-in time. No operator console or UID discovery flow is provided here.
-      Confirm independent approval of the minimal binding, assignment and
-      access projection, expiry/revocation, cleanup and recovery procedures.
+- [ ] Review the [one-time operator procedure](SESSION-CHECK.md). Verify
+      actual private-channel correlation and that the approved operator
+      surface supports create-only tickets, private readback, trustworthy
+      expiry, atomic grant and consumption, revocation and cleanup. Stop
+      if any capability is absent. Test that UID/code capture is excluded.
 - [ ] Establish whether the intended invite-only runtime supports this static
       module build and validated configuration injection. If unsupported, stop.
       Do not switch to a public route, proxy around restrictions or enable Hosting.
@@ -50,6 +50,10 @@ Record observations without tokens, account identifiers or record payloads.
       secure context, CSP, allowed origin, DNS, CORS and Auth/Firestore connectivity.
       Anonymous sign-in requests no redirect. Record any platform redirects
       separately and stop if an unapproved flow is required.
+- [ ] In the intended private runtime verify the explicit reveal, expiry,
+      replay denial, cleanup and sign-out paths. Confirm that no grant
+      follows a failed, cancelled, abandoned or uncertain attempt and no
+      record becomes accessible on confirmation alone.
 - [ ] Only with separately approved test Rules and assignments, exercise one
       draft, submit, independent confirmation and same-session refresh. Verify
       isolation by role, slot and partition, direct denied operations, revoked

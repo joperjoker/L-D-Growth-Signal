@@ -34,3 +34,6 @@ button:hover {background:#163da4}
 #panel[aria-busy=true] {opacity:.72}
 #session {justify-content:flex-end}
 #session b {margin-right:auto}
+.privateUid {margin-top:20px;font-size:.94rem;font-weight:600;color:inherit}
+#uid {display:block;margin-top:6px;padding:12px;background:#f5f7fb;border-radius:8px;overflow-wrap:anywhere;user-select:all}
+#panel > button.quiet {margin-top:8px}

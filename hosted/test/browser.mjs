@@ -1,3 +1,5 @@
+import { ticketTests } from './tickets.mjs';
+import { setLogLevel } from 'firebase/app';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
@@ -6,6 +8,7 @@ import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { initializeTestEnvironment, assertFails } from '@firebase/rules-unit-testing';
 
+setLogLevel('silent');
 const projectId = 'demo-gs-browser';
 assert.equal(process.env.GCLOUD_PROJECT, projectId);
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8080');
@@ -22,6 +25,7 @@ const pending = { ...draft, state:'pending' };
 const decision = { state:'reviewed', level:4, decision:'confirmed' };
 const reviewed = { ...pending, ...decision };
 const env = await initializeTestEnvironment({ projectId, firestore:{host:'127.0.0.1',port:8080} });
+const tickets = ticketTests(env, open);
 const executablePath = process.env.CHROMIUM_PATH || await (await import('@sparticuz/chromium')).default.executablePath();
 const browser = await chromium.launch({executablePath});
 const errors = [];
@@ -30,6 +34,8 @@ const files = new Map();
 for (const name of ['index.html','app.js','style.css','web-config.js']) {
   files.set('/'+name, await readFile('build/'+name));
 }
+assert(!files.get('/app.js').toString().includes('window.fixture'));
+assert(!files.get('/app.js').toString().includes('demo-gs-browser'));
 const server = createServer((req, res) => {
   const url = req.url.replace(/^\/emulated\//, '/');
   if (req.method !== 'GET' || !files.has(url)) return res.writeHead(404).end();
@@ -63,6 +69,9 @@ async function open(width, configured = true) {
   const context = await browser.newContext({ viewport:{width,height:844}, serviceWorkers:'block' });
   const page = await context.newPage();
   page.setDefaultTimeout(9500);
+  const observed = [];
+  page.on('console', line => observed.push(line.text()));
+  page.on('request', req => observed.push(req.url()));
   const requests = { records:0, access:0, sdk:0 };
   page.on('pageerror', err => errors.push(err.name));
   await context.route('**/*', async route => {
@@ -94,7 +103,8 @@ async function open(width, configured = true) {
     // SDK heartbeat metadata may exist. No provider session, assignment or work may persist.
     assert(!/firebaseLocalStorage|firebase:authUser|draft-check|source-check|2026-12-19|"s79"|"a71"|"a32"|refreshToken/.test(
       JSON.stringify(storage).replace(/gs-[a-f0-9-]{36}/g, 'instance')));
-    assert.deepEqual(await context.storageState(), {cookies:[],origins:[]});
+    const saved = await context.storageState();
+    assert(!saved.cookies.length && !saved.origins.length);
     assert.equal(await page.evaluate(() => sessionStorage.length),0);
     assert.deepEqual(await page.evaluate(() => caches.keys()), []);
   };
@@ -122,17 +132,40 @@ async function open(width, configured = true) {
     await clean();
     assert.equal(await check('read'), 'Access unavailable');
   };
-  return {page, requests, click, see, check, deny, clean, noPersistence, start, logout, close:()=>context.close()};
+  async function pauseTicket() {
+    await page.evaluate(() => window.fixture.delay());
+    return {
+      started:page.waitForFunction(() => window.fixture.received()),
+      resume:() => page.evaluate(() => window.fixture.resume()),
+      finished:page.waitForFunction(() => window.fixture.finished())
+    };
+  }
+  return {page, observed, pauseTicket, requests, click, see, check, deny, clean, noPersistence, start, logout, close:()=>context.close()};
 }
 
 try {
   const disabled = await open(390,false);
   await disabled.see('Configuration required');
   assert.equal(disabled.requests.sdk,0);
+  assert(await disabled.page.evaluate(() => typeof window.fixture === 'undefined'));
   await disabled.close();
   console.log('PASS default static build requires configuration, no Auth or data call');
-  const l = await open(1280), r = await open(390), x = await open(390);
-  const learner = await l.start(), reviewer = await r.start(), stranger = await x.start();
+  await tickets.rejectedCases();
+  for (const width of [1280,390]) await journey(width);
+  assert.deepEqual(errors,[]);
+  console.log('PASS loopback-only browser requests, 1280px and 390px. No recovery or hosted proof.');
+} finally {
+  server.close();
+  await browser.close();
+  await env.cleanup();
+}
+
+async function journey(width) {
+  console.log('Journey at', width, 'CSS px');
+  const l = await open(width), r = await open(width), x = await open(width);
+  const proofs = await Promise.all([l,r,x].map(tickets.confirm));
+  const [learner,reviewer,stranger] = proofs.map(t => t.uid);
+  console.log('PASS open-tab proof, operator readback, replay denial, no grants or records after confirmation');
   assert.equal(new Set([learner,reviewer,stranger]).size,3);
   await x.deny('get',path);
   await x.deny('set',path,draft);
@@ -141,8 +174,9 @@ try {
   console.log('PASS independent anonymous sessions, no role or record requests before grants, direct reads and writes denied');
 
   const pair = {learner:'a71',reviewer:'a32'};
-  await fixtures([[pairPath,pair], ...grant(learner,'learner','a71'), ...grant(reviewer,'reviewer','a32'),
+  await tickets.consume(proofs, [[pairPath,pair], ...grant(learner,'learner','a71'), ...grant(reviewer,'reviewer','a32'),
     ...grant(stranger,'reviewer','a41')]);
+  console.log('PASS fixture transaction checks confirmed tickets, consumes them with fixture writes and verifies cleanup');
   await x.click('Check access');
   await x.see('Access unavailable');
   await x.deny('get','access/'+learner);
@@ -213,7 +247,7 @@ try {
   await l.click('Check for decision');
   await l.see('Decision confirmed');
   await l.page.getByText('4 / 5',{exact:true}).waitFor();
-  assert.equal(await l.page.evaluate(() => window.fixture.uid()),learner);
+  assert(await l.page.evaluate(() => window.fixture.uid()) === learner);
   console.log('PASS mismatched and removed assignments, partition isolation, invalid/replayed decisions denied, assigned confirmation retrieved in original session');
 
   await l.noPersistence();
@@ -226,20 +260,22 @@ try {
   await r.logout();
   await l.logout();
   const replacement = await l.start();
-  assert.notEqual(replacement,learner);
+  assert(replacement !== learner);
   await l.deny('get',path);
   const fresh = await open(390);
   const unrelated = await fresh.start();
-  assert.notEqual(unrelated,learner);
+  assert(unrelated !== learner);
   await fresh.deny('get',path);
   await fresh.logout();
   await x.logout();
   for (const tab of [l,r,x,fresh]) await tab.close();
-  assert.deepEqual(errors,[]);
-  console.log('PASS revocation clears the next read, sign-out clears UI, unrelated fresh sessions and replacement UIDs denied');
-  console.log('PASS loopback-only browser requests, 1280px and 390px. No recovery or hosted proof.');
-} finally {
-  server.close();
-  await browser.close();
-  await env.cleanup();
+  console.log('PASS revocation, sign-out and denial to fresh sessions');
+  // Reset only this local demonstration's synthetic records for the next viewport.
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    for (const location of [path, next, pairPath, 'zones/z51/slots/s80', 'zones/z94/slots/s79',
+      ...[learner,reviewer,stranger].flatMap(id => ['access/'+id,'bindings/'+id])]) {
+      await db.doc(location).delete();
+    }
+  });
 }

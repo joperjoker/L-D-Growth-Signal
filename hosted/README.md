@@ -1,9 +1,21 @@
 # Growth Signal · browser adapter candidate
 
-**Local draft for independent review.** The source is the public
-`review/increment-1-candidate` at `9ab3b9d241ed1b35d84efd95f4997dd7ad771de9`.
+**Local draft for independent review.** This session check starts at
+`local/hosted-adapter` commit `07d0c31f61ccb85f38f575980d73b053d7c68794`.
 Only this directory changes. The separate loopback pilot retains its
 original test identities. Its second-login behaviour does not apply here.
+
+## Session confirmation delta
+
+Read the [operator procedure](SESSION-CHECK.md) before considering any grant.
+The optional private check reveals the current anonymous UID on explicit
+request. A write-only ticket update proves possession of a one-time code
+in that authenticated session. The operator must still verify the human,
+the open tab and the ticket independently. The check grants no rights.
+No production operator tool, token export or new dependency is included.
+The two test journeys run at 1280 and 390 CSS pixels. The test-only
+operator fixture checks readback and transaction cleanup. It cannot prove
+the actual hosted operator workflow.
 
 ## Boundary
 
@@ -39,7 +51,7 @@ first Firestore emulator download require public package access. Test data
 traffic is loopback-only. Use fresh emulators and run commands serially.
 
 ```sh
-git clone -b local/hosted-adapter growth-signal-hosted-adapter.bundle review
+git clone -b local/hosted-adapter growth-signal-session-correlation.bundle review
 cd review
 git fetch origin refs/notes/builder:refs/notes/builder
 git notes --ref=builder show HEAD
@@ -85,6 +97,7 @@ emulator project, debug globals or a role switcher.
 
 | Path | Visibility and purpose |
 | --- | --- |
+| sessionTickets/{uid} | Short-lived control check only. No participant read, list, creation or deletion. |
 | bindings/{uid} | Private operator binding. Opaque actor, active flag, role, partition and slot. |
 | access/{uid} | Own role and route projection only. Readable only with an active matching binding and slot. |
 | zones/{partition}/slots/{slot} | Private operator assignment of distinct opaque learner and reviewer IDs. |

@@ -58,6 +58,23 @@ service cloud.firestore {
         (assigned(zone, slot, 'learner') && submit(resource.data, request.resource.data)) ||
         (assigned(zone, slot, 'reviewer') && confirm(resource.data, request.resource.data)));
     }
+    // Separate pre-access handshake. The UID is the immutable document ID.
+    // Require a NEW proof field, never rely on an inherited value in a patch.
+    match /sessionTickets/{uid} {
+      function confirms(before, after) {
+        return exact(before, ['state','issuedAt','expiresAt','challenge'])
+          && exact(after, ['state','issuedAt','expiresAt','proof'])
+          && before.state == 'pending' && after.state == 'confirmed'
+          && before.issuedAt is timestamp && before.expiresAt is timestamp
+          && after.issuedAt == before.issuedAt && after.expiresAt == before.expiresAt
+          && before.issuedAt <= request.time && request.time < before.expiresAt
+          && before.expiresAt <= before.issuedAt + duration.value(5, 'm')
+          && after.proof is string && after.proof.matches('^[0-9a-f]{64}$')
+          && hashing.sha256(after.proof).toHexString().lower() == before.challenge;
+      }
+      allow update: if anonymous() && request.auth.uid == uid
+        && confirms(resource.data, request.resource.data);
+    }
     match /{any=**} { allow read, write: if false; }
   }
 }
