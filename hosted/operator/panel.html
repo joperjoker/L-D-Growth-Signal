@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Private pair check</title>
+<style>
+body {margin:2rem auto; padding:0 1.25rem; max-width:32rem; font:1rem/1.5 system-ui; color:#172345}
+h1 {line-height:1.2} label,code {display:block; margin:.8rem 0}
+input:not([type=checkbox]),button {box-sizing:border-box; width:100%; padding:.7rem; font:inherit}
+button {margin:.4rem 0; background:#174ab6; border:1px solid #174ab6; border-radius:.4rem; color:white}
+button:disabled {background:#56647a} #stop {background:white;color:#173774}
+code {user-select:none; overflow-wrap:anywhere; padding:.5rem; background:#edf3ff}
+:focus-visible {outline:3px solid #784509; outline-offset:3px}
+</style>
+<main>
+<strong>Synthetic exercise · Private operator</strong>
+<h1>Check one pair</h1>
+<p id="status" role="status" tabindex="-1">Disabled. No operator session.</p>
+<section hidden id="exercise">
+<p>Use only the approved private channel. Stop if either person cancels, signs out, loses the page or is uncertain. Never record the screen.</p>
+<div id="inputs">
+<label>Learner UID<input type="password" autocomplete="off" id="learner"></label>
+<label>Reviewer UID<input type="password" autocomplete="off" id="reviewer"></label>
+<label>Partition<input type="password" autocomplete="off" id="zone"></label>
+<label>Planned slot<input type="password" autocomplete="off" id="slot"></label>
+<label><input type="checkbox" id="pair"> I checked each person, role and open tab independently against this plan.</label>
+<button disabled id="issue">Issue two private codes</button>
+</div>
+<div hidden id="codes">
+Learner code<code translate="no" id="left"></code>
+Reviewer code<code translate="no" id="right"></code>
+<button id="verify">Hide codes and check both tickets</button>
+</div>
+<div hidden id="decision">
+<p>Ticket proof shows UID control only. Recheck both people privately now.</p>
+<label><input type="checkbox" id="present"> Both intended people confirm their roles and still have their original tabs open.</label>
+<button disabled id="grant">Consume both tickets and assign this pair</button>
+</div>
+<button id="stop">Stop and discard</button>
+</section>
+</main>
+<script>
+(() => {
+  const call = window.privateExercise;
+  if (typeof call !== 'function' || location.hostname !== '127.0.0.1' || top !== self) return;
+  const el = id => document.getElementById(id);
+  const fields = ['learner','reviewer','zone','slot'].map(el);
+  let closed = false, timer;
+  const report = text => { el('status').textContent = text; el('status').focus(); };
+  function clear() {
+    fields.forEach(input => input.value = '');
+    for (const id of ['left','right']) el(id).textContent = '';
+    for (const id of ['pair','present']) el(id).checked = false;
+    for (const id of ['inputs','codes','decision']) el(id).hidden = true;
+  }
+  function finish(message) {
+    clearTimeout(timer);
+    closed = true;
+    clear();
+    el('exercise').hidden = true;
+    report(message);
+  }
+  async function stop() {
+    if (closed) return;
+    finish('Stopped. Outcome uncertain. Reconcile and revoke any grants before proceeding.');
+    try {
+      if (await call('discard') === true) report('Discard verified. Start again with fresh sessions.');
+    } catch {}
+  }
+  addEventListener('pagehide',stop);
+  el('stop').onclick = stop;
+  el('pair').onchange = () => el('issue').disabled = !el('pair').checked;
+  el('present').onchange = () => el('grant').disabled = !el('present').checked;
+  async function step(action) {
+    if (closed || el(action).disabled) return;
+    el(action).disabled = true;
+    const args = action === 'issue' ? fields.map(input => input.value) : [];
+    if (action !== 'grant') clear();
+    report('Checking. Keep this page open.');
+    try {
+      const result = await call(action,args);
+      if (closed) return;
+      if (!result) return stop();
+      if (action === 'issue') {
+        [el('left').textContent,el('right').textContent] = result;
+        el('codes').hidden = false;
+        report('Share each code separately. Check only after both tabs confirm.');
+        timer = setTimeout(stop, 220000);
+      } else if (action === 'verify') {
+        report('Both tickets confirmed. No access granted yet.');
+        el('decision').hidden = false;
+      } else finish('Assignment and ticket removal verified. Both participants may check access.');
+    } catch { await stop(); }
+  }
+  for (const id of ['issue','verify','grant']) el(id).onclick = () => step(id);
+  call('ready').then(ok => {
+    if (!closed && ok) {
+      el('exercise').hidden = false;
+      report('Check the planned slot and both roles privately before issuing codes.');
+    }
+  }).catch(()=>{});
+})();
+</script>
+</html>

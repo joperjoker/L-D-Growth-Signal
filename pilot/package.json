@@ -1,0 +1,25 @@
+{
+  "name": "growth-signal-loopback-pilot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/contract.test.mjs",
+    "smoke": "node test/browser.mjs",
+    "emulate": "firebase emulators:exec --project demo-growth-signal --only auth,firestore",
+    "test:firebase": "npm run emulate -- 'node --test test/firebase.test.mjs'",
+    "smoke:firebase": "npm run emulate -- 'node test/browser.mjs --firebase'",
+    "start:firebase": "npm run emulate -- 'node server.mjs --firebase'"
+  },
+  "devDependencies": {
+    "firebase-tools": "15.1.0",
+    "playwright-core": "1.57.0"
+  },
+  "optionalDependencies": {
+    "@sparticuz/chromium": "143.0.4"
+  }
+}
